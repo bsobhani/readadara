@@ -109,6 +109,10 @@ class AdaraFileReader:
 	def read(self):
 		f = open(self.get_filename(), "rb")
 		self.packets = read_all_packets(f)
+	def read_generator(self):
+		f = open(self.get_filename(), "rb")
+		return read_packets_generator(f)
+		
 
 	def preload_events(self):
 		all_events_b_L = []
@@ -176,6 +180,7 @@ def read_packet(f):
 	return AdaraNullPacket(packet_b)
 	#return AdaraPacket(packet_b)
 
+"""
 def read_all_packets(f):
 	L = []
 	total_size = 0
@@ -184,6 +189,15 @@ def read_all_packets(f):
 		if packet is None:
 			return L
 		L.append(packet)
+"""
+def read_packets_generator(f):
+	p = read_packet(f)
+	while p is not None:
+		yield p
+		p = read_packet(f)
+
+def read_all_packets(f):
+	return list(read_packets_generator(f))
 	
 
 #reader = AdaraBinReader()
