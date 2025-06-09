@@ -162,6 +162,18 @@ class AdaraFileReader:
 		print(len(all_events_b), len(all_events_b)%8)
 		L = struct.unpack("<"+"ii"*num_events, all_events_b)
 
+class AdaraMultiFileReader:
+	def __init__(self, filename_list=[]):
+		self.set_filename_list(filename_list)
+	def set_filename_list(self, filename_list):
+		self.filename_list = filename_list
+	def read_generator(self):
+		for fn in self.filename_list:
+			reader = AdaraFileReader(fn)
+			g = reader.read_generator()
+			for packet in g:
+				yield packet
+			
 
 def read_packet(f):
 	p = f.tell()
