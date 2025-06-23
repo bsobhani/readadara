@@ -175,6 +175,22 @@ class AdaraMultiFileReader:
 				yield packet
 			
 
+class AdaraRunReader:
+	def __init__(self, run_number):
+		self.run_number = run_number
+	def get_all_files(self):
+		base_path = "/SNSlocal/sms/data/"
+		return list(os.walk(base_path))
+	def get_run_files(self):
+		paths = list(os.walk(str(self.run_number)))
+		paths = [p for p in paths if str(self.run_number) in p]
+		paths = [p for p in paths if "ds00000001" in p]
+		paths = sorted(paths)
+		print("the paths are", paths)
+		return paths
+	def read_generator(self):
+		return AdaraMultiFileReader(self.get_run_files()).read_generator()
+
 def read_packet(f):
 	p = f.tell()
 	payload_length_b = f.read(4)
