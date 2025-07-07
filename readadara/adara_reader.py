@@ -173,17 +173,36 @@ class AdaraMultiFileReader:
 			g = reader.read_generator()
 			for packet in g:
 				yield packet
-			
+
+def get_all_files(base_path):
+	try:
+		walk = os.walk(base_path)
+	except:
+		walk = os.walk("./")
+	paths = []
+	for e in walk:
+		for f in e[2]:
+			if "ds" not in f:
+				continue
+			if "adara" not in f:
+				continue
+			full_path = e[0]+"/"+f
+			paths.append(full_path)
+	return paths
+
 
 class AdaraRunReader:
 	def __init__(self, run_number):
-		self.run_number = run_number
+		self.run_number = int(run_number)
 	def get_all_files(self):
 		base_path = "/SNSlocal/sms/data/"
-		return list(os.walk(base_path))
+		#return list(os.walk(base_path))
+		return get_all_files(base_path)
 	def get_run_files(self):
-		paths = list(os.walk(str(self.run_number)))
+		#paths = list(os.walk(str(self.run_number)))
+		paths = self.get_all_files()
 		paths = [p for p in paths if str(self.run_number) in p]
+		print(paths)
 		paths = [p for p in paths if "ds00000001" in p]
 		paths = sorted(paths)
 		print("the paths are", paths)
@@ -204,6 +223,8 @@ def read_packet(f):
 		return AdaraEventPacket(packet_b)
 	if format_int == 256:
 		return AdaraRTDLPacket(packet_b)
+	if format_int == 0:
+		return AdaraRawPacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
 	#return AdaraPacket(packet_b)
