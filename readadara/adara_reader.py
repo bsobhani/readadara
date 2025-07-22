@@ -136,14 +136,7 @@ class AdaraFileReader:
 	def __init__(self, filename=None):
 		self.set_filename(filename)
 	def get_filename(self):
-		#return "/SNSlocal/sms/data/20250220/20250220-165151.484810626/m00000001-f00000001.adara"
-		#return "m00000001-f00000001.adara"
-		#return "m00000003-f00000001-run-5134.adara"
-		#return "ds00000001-s00000001-run-5134.adara"
-		#return "ds00000001-s00000001-run-5146.adara"
 		return self.filename
-		#return "/SNSlocal/sms/data/20250220/20250220-165151.484810626/ds00000001-s00000001.adara"
-		#return "/SNSlocal/sms/data/20250410/20250410-165440.293018212-run-257038/ds00000001-s00000017-run-257038.adara"
 	def set_filename(self, filename):
 		self.filename = filename
 	def read(self):
@@ -204,7 +197,6 @@ class AdaraRunReader:
 		self.run_number = int(run_number)
 	def get_all_files(self):
 		base_path = "/SNSlocal/sms/data/"
-		#return list(os.walk(base_path))
 		return get_all_files(base_path)
 	def get_run_files(self):
 		#paths = list(os.walk(str(self.run_number)))
@@ -237,7 +229,6 @@ def read_packet(f):
 		return AdaraDoublePacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
-	#return AdaraPacket(packet_b)
 
 def read_packets_generator(f):
 	p = read_packet(f)
