@@ -84,6 +84,76 @@ class AdaraRawPacket:
 
 class AdaraEventPacket(AdaraRawPacket):
 	pass
+
+def parse_bank_section(b):
+	bank_id = int.from_bytes(b[:4], "little")
+	event_count = int.from_bytes(b[4:8], "little")
+	#print(b)
+	print(event_count)
+	print(len(b[:2*4*event_count]))
+	L = struct.unpack("<"+"ii"*event_count, b[8:8+2*4*event_count])
+	L = [(L[i], L[i+1]) for i in range(len(L)//2)]
+	#print(L)
+	r = {}
+	r["bank_id"] = bank_id
+	r["event_count"] = event_count
+	r["banked_events"] = L
+	return r
+	
+def parse_source_section(b):
+	source_id = int.from_bytes(b[:4], "little")
+	intra_pulse_time = int.from_bytes(b[4:8], "little")
+	tof_offset = int.from_bytes(b[8:12], "little")
+	bank_count = int.from_bytes(b[12:16], "little")
+	bank_sections = []
+	pointer = 0
+	for i in range(bank_count):
+		#bank_section_b = b[16+i*4:16+i*4+4]
+		bank_section_b = b[pointer+16:]
+		bank_section = parse_bank_section(bank_section_b)
+		bank_sections.append(bank_section)
+		bss = calc_bank_section_size(bank_section)
+		#print("bank section size", bss)
+		pointer += bss
+	r = {}
+	r["source_id"] = source_id
+	r["intra_pulse_time"] = intra_pulse_time
+	r["tof_offset"] = tof_offset
+	r["bank_count"] = bank_count
+	r["bank_sections"] = bank_sections
+	return r
+	
+def calc_bank_section_size(bank_section):
+	return 8 + bank_section["event_count"]*8
+
+def calc_source_section_size(source_section):
+	bank_sections_size = sum([calc_bank_section_size(bank_section) for bank_section in source_section["bank_sections"]])
+	return bank_sections_size + 16
+	
+class AdaraBankedEventPacket(AdaraRawPacket):
+	def get_source_sections_b(self):
+		return self.packet_b[16+16:]
+	def get_source_sections(self):
+		pointer = 0
+		source_sections = []
+		while pointer < len(self.get_source_sections_b()):
+			source_section = parse_source_section(self.get_source_sections_b()[pointer:])
+			source_sections.append(source_section)
+			source_section_size = calc_source_section_size(source_section)
+			pointer += source_section_size
+		return source_sections
+
+	def get_events_(self):
+		source_sections = self.get_source_sections()
+		events = []
+		for source_section in source_sections:
+			bank_sections = source_section["bank_sections"]
+			for bank_section in bank_sections:
+				events += bank_section["banked_events"]
+
+		return events
+		
+	
 class AdaraRTDLPacket(AdaraRawPacket):
 	def get_charge_b(self):
 		return self.packet_b[16:16+3]
@@ -182,7 +252,7 @@ def get_all_files(base_path):
 	paths = []
 	for e in walk:
 		for f in e[2]:
-			if "ds" not in f:
+			if "ds" not in f and "m000" not in f:
 				continue
 			if "adara" not in f:
 				continue
@@ -225,6 +295,8 @@ def read_packet(f):
 		return AdaraRTDLPacket(packet_b)
 	if format_int == 0:
 		return AdaraRawPacket(packet_b)
+	if format_int == 4194305:
+		return AdaraBankedEventPacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
 	#return AdaraPacket(packet_b)
