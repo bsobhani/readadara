@@ -162,6 +162,18 @@ class AdaraNullPacket(AdaraRawPacket):
 	def get_events(self):
 		return []
 
+class AdaraDoublePacket(AdaraRawPacket):
+	def get_device_id(self):
+		return int.from_bytes(self.packet_b[16:20], "little")
+	def get_variable_id(self):
+		return int.from_bytes(self.packet_b[20:24], "little")
+	def get_severity(self):
+		return int.from_bytes(self.packet_b[24:26], "little")
+	def get_status(self):
+		return int.from_bytes(self.packet_b[26:28], "little")
+	def get_value(self):
+		return struct.unpack("<d", self.packet_b[28:36])
+
 class AdaraFileReader:
 	def __init__(self, filename=None):
 		self.set_filename(filename)
@@ -297,6 +309,8 @@ def read_packet(f):
 		return AdaraRawPacket(packet_b)
 	if format_int == 4194305:
 		return AdaraBankedEventPacket(packet_b)
+	if format_int == 8389120:
+		return AdaraDoublePacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
 	#return AdaraPacket(packet_b)
