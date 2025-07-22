@@ -2,39 +2,6 @@ import os
 import numpy as np
 import struct
 import time
-class AdaraTextReader:
-	def get_filename(self):
-		#return "/SNSlocal/sms/data/20250220/20250220-165151.484810626/m00000001-f00000001.adara"
-		return "/SNSlocal/sms/data/20250220/20250220-165151.484810626/ds00000001-s00000001.adara"
-		#return "m00000001-f00000001.adara"
-		#return "m00000003-f00000001-run-5134.adara"
-		#return "ds00000001-s00000001-run-5134.adara"
-		#return "ds00000001-s00000001-run-5146.adara"
-	def read(self):
-		#cmd = "cat {} | adara-parser --events".format(self.get_filename())
-		#cmd = "cat {} | /home/controls/config-daq1/deploy/adara-parser --events".format(self.get_filename())
-		cmd = "cat {} | /home/controls/config-daq1/deploy/adara-parser --events | iconv -c -f utf-8 -t utf-8".format(self.get_filename())
-		return os.popen(cmd).read()
-	def get_parsed_events(self):
-		text = self.read()
-		lines = text.split("\n")
-		events = []
-		for line in lines:
-			if "seconds" in line and "cycle" not in line:
-				spl = line.split()
-				t_str = spl[1]
-				p_str = spl[2]
-				tof = int(t_str, 16)
-				pixid = int(p_str, 16)
-				events.append((pixid, tof))
-		return np.array(events)
-		#return events
-	def read_events_into_queue(self):
-		self.event_queue = self.get_parsed_events()
-	def pop_n_events(self, n):
-		r = self.event_queue[:n]
-		self.event_queue = self.event_queue[n:]
-		return r
 
 def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
@@ -63,8 +30,6 @@ class AdaraRawPacket:
 		return pc_10*10
 		
 	def get_events(self):
-		if self.events_preloaded is not None:
-			return self.events_preloaded
 		return self.get_events_()
 	def get_events_(self):
 		events_b = self.get_events_b()
@@ -80,7 +45,6 @@ class AdaraRawPacket:
 		
 	def __init__(self, packet_b):
 		self.packet_b = packet_b
-		self.events_preloaded = None
 
 class AdaraEventPacket(AdaraRawPacket):
 	pass
@@ -194,37 +158,6 @@ class AdaraFileReader:
 	def read_generator(self):
 		f = open(self.get_filename(), "rb")
 		return read_packets_generator(f)
-		
-
-	def preload_events(self):
-		all_events_b_L = []
-		event_packets = [p for p in self.packets if p.get_format_int()==768]
-		all_events_b_L = [p.get_events_b() for p in event_packets]
-		event_lengths = [len(e)//(2*4) for e in all_events_b_L]
-		all_events_b = b''.join(all_events_b_L)
-		print(sum(event_lengths), len(all_events_b)//8, len(all_events_b),len(all_events_b)%8, len(event_packets))
-		num_events = sum(event_lengths)
-		num_packets = len(event_packets)
-		all_events_flat = struct.unpack("<"+"ii"*num_events, all_events_b)
-		all_events = [(all_events_flat[i], all_events_flat[i+1]) for i in range(len(all_events_flat)//2)]
-		print("start for loop")
-		#cum_sum = [sum(event_lengths[:i]) for i in range(len(event_lengths))]
-		cum_sum = np.cumsum(event_lengths)
-		print("after cumsum")
-		"""
-		for i in range(len(event_lengths)):
-			start = cum_sum[i]
-			size = event_lengths[i]
-			event_packets[i].events_preloaded = all_events[start:start+size]
-		"""
-		chunked_events = np.split(all_events, cum_sum)
-		chunked_events = [list(ch) for ch in chunked_events]
-		print("after split")
-		for i in range(len(event_lengths)):
-			event_packets[i].events_preloaded = chunked_events[i]
-
-		print("end for loop")
-
 	
 	def get_all_events(self):
 		all_events_b_L = []
