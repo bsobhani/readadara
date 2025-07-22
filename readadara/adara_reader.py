@@ -25,7 +25,6 @@ class AdaraRawPacket:
 		return self.packet_b[16+8:16+11]
 	def get_charge(self):
 		row = int.from_bytes(self.get_charge_b(), "little")
-		#pc_10 = row & (2**24-1)
 		pc_10 = row
 		return pc_10*10
 		
@@ -52,12 +51,8 @@ class AdaraEventPacket(AdaraRawPacket):
 def parse_bank_section(b):
 	bank_id = int.from_bytes(b[:4], "little")
 	event_count = int.from_bytes(b[4:8], "little")
-	#print(b)
-	print(event_count)
-	print(len(b[:2*4*event_count]))
 	L = struct.unpack("<"+"ii"*event_count, b[8:8+2*4*event_count])
 	L = [(L[i], L[i+1]) for i in range(len(L)//2)]
-	#print(L)
 	r = {}
 	r["bank_id"] = bank_id
 	r["event_count"] = event_count
@@ -77,7 +72,6 @@ def parse_source_section(b):
 		bank_section = parse_bank_section(bank_section_b)
 		bank_sections.append(bank_section)
 		bss = calc_bank_section_size(bank_section)
-		#print("bank section size", bss)
 		pointer += bss
 	r = {}
 	r["source_id"] = source_id
@@ -174,7 +168,6 @@ class AdaraFileReader:
 			all_events_b_L.append(p.get_events_b())
 		all_events_b = b''.join(all_events_b_L)
 		num_events = len(all_events_b)//8
-		print(len(all_events_b), len(all_events_b)%8)
 		L = struct.unpack("<"+"ii"*num_events, all_events_b)
 
 class AdaraMultiFileReader:
@@ -217,10 +210,8 @@ class AdaraRunReader:
 		#paths = list(os.walk(str(self.run_number)))
 		paths = self.get_all_files()
 		paths = [p for p in paths if str(self.run_number) in p]
-		print(paths)
 		paths = [p for p in paths if "ds00000001" in p]
 		paths = sorted(paths)
-		print("the paths are", paths)
 		return paths
 	def read_generator(self):
 		return AdaraMultiFileReader(self.get_run_files()).read_generator()
@@ -248,16 +239,6 @@ def read_packet(f):
 	return AdaraNullPacket(packet_b)
 	#return AdaraPacket(packet_b)
 
-"""
-def read_all_packets(f):
-	L = []
-	total_size = 0
-	while True:
-		packet = read_packet(f)
-		if packet is None:
-			return L
-		L.append(packet)
-"""
 def read_packets_generator(f):
 	p = read_packet(f)
 	while p is not None:
@@ -268,8 +249,3 @@ def read_all_packets(f):
 	return list(read_packets_generator(f))
 	
 
-#reader = AdaraBinReader()
-#reader.read()
-#print(reader.packets[0].get_format_int())
-#print(reader.packets[1].get_format_int())
-#print(reader.packets[1].get_events())
