@@ -2,6 +2,7 @@ import os
 import numpy as np
 import struct
 import time
+import xml.etree.ElementTree as ET
 
 def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
@@ -132,6 +133,36 @@ class AdaraDoublePacket(AdaraRawPacket):
 	def get_value(self):
 		return struct.unpack("<d", self.packet_b[28:36])
 
+
+class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
+	def get_descriptor_length(self):
+		return int.from_bytes(self.packet_b[20:24], "little")
+	def get_xml(self):
+		return self.packet_b[24:].decode("utf-8").rstrip('\x00')
+	def get_xml_tree(self):
+		return ET.fromstring(self.get_xml())
+	def get_pv_dict(self):
+		pvs_tag = self.get_xml_tree().find("./{http://public.sns.gov/schema/device.xsd}process_variables")
+		pvs = pvs_tag.findall("./{http://public.sns.gov/schema/device.xsd}process_variable")
+		L = {}
+		for pv in pvs:
+			d = {}
+			pv_name = pv.find('./{http://public.sns.gov/schema/device.xsd}pv_name').text
+			pv_id = int(pv.find('./{http://public.sns.gov/schema/device.xsd}pv_id').text)
+			pv_connection = pv.find('./{http://public.sns.gov/schema/device.xsd}pv_connection')
+			if pv_connection is not None:
+				pv_connection = pv_connection.text
+			pv_type = pv.find('./{http://public.sns.gov/schema/device.xsd}pv_type').text
+			d["pv_name"] = pv_name
+			d["pv_id"] = pv_id
+			d["pv_connection"] = pv_connection
+			d["pv_type"] = pv_type
+			d["device_id"] = self.get_device_id()
+			assert pv_id not in L.keys()
+			L[(self.get_device_id(), pv_id)] = d
+		return L
+		
+
 class AdaraFileReader:
 	def __init__(self, filename=None):
 		self.set_filename(filename)
@@ -225,7 +256,9 @@ def read_packet(f):
 		return AdaraRawPacket(packet_b)
 	if format_int == 4194305:
 		return AdaraBankedEventPacket(packet_b)
-	if format_int == 8389120:
+	if format_int == 0x800000:
+		return AdaraDeviceDescriptorPacket(packet_b)
+	if format_int == 0x800200:
 		return AdaraDoublePacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
