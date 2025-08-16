@@ -24,6 +24,8 @@ class AdaraRawPacket:
 		return self.packet_b[16+24:]
 	def get_charge_b(self):
 		return self.packet_b[16+8:16+11]
+	def get_tof_offset_b(self):
+		return self.packet_b[16+20:16+24]
 	def get_charge(self):
 		row = int.from_bytes(self.get_charge_b(), "little")
 		pc_10 = row
@@ -35,16 +37,22 @@ class AdaraRawPacket:
 		events_b = self.get_events_b()
 		num_events = len(events_b)//8
 		L = struct.unpack("<"+"ii"*num_events, events_b)
-		L = [(L[i], L[i+1]) for i in range(len(L)//2)]
+		L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 		return L
 		tofs = [L[i*2] for i in range(num_events)]
 		pixids = [L[i*2+1] for i in range(num_events)]
 		#return L
 		#return [np.array(tofs), np.array(pixids)]
 		return [tofs, pixids]
+	def get_tof_offset(self):
+		return int.from_bytes(self.get_tof_offset_b(), "little")
 		
 	def __init__(self, packet_b):
 		self.packet_b = packet_b
+	def get_accelerator_cycle_b(self):
+		return self.packet_b[16+12:16+13]
+	def get_accelerator_cycle(self):
+		return int.from_bytes(self.get_accelerator_cycle_b(), "little")
 
 class AdaraEventPacket(AdaraRawPacket):
 	pass
@@ -54,6 +62,7 @@ def parse_bank_section(b):
 	event_count = int.from_bytes(b[4:8], "little")
 	L = struct.unpack("<"+"ii"*event_count, b[8:8+2*4*event_count])
 	L = [(L[i], L[i+1]) for i in range(len(L)//2)]
+	assert len(L) == event_count
 	r = {}
 	r["bank_id"] = bank_id
 	r["event_count"] = event_count
@@ -106,11 +115,16 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 		source_sections = self.get_source_sections()
 		events = []
 		for source_section in source_sections:
+			print(source_section)
 			bank_sections = source_section["bank_sections"]
 			for bank_section in bank_sections:
 				events += bank_section["banked_events"]
 
 		return events
+	
+	def get_accelerator_cycle_b(self):
+		return self.packet_b[16+8:16+12]
+	
 		
 	
 class AdaraRTDLPacket(AdaraRawPacket):
