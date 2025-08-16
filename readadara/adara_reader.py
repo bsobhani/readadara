@@ -122,7 +122,6 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 		source_sections = self.get_source_sections()
 		events = []
 		for source_section in source_sections:
-			print(source_section)
 			bank_sections = source_section["bank_sections"]
 			for bank_section in bank_sections:
 				events += bank_section["banked_events"]
