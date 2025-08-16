@@ -7,6 +7,11 @@ import xml.etree.ElementTree as ET
 def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
 
+def bytes_to_events(events_b, num_events):
+	L = struct.unpack("<"+"ii"*num_events, events_b)
+	L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
+	return L
+
 class AdaraRawPacket:
 	def get_payload_length(self):
 		return int.from_bytes(self.packet_b[:4], "little")
@@ -36,8 +41,9 @@ class AdaraRawPacket:
 	def get_events_(self):
 		events_b = self.get_events_b()
 		num_events = len(events_b)//8
-		L = struct.unpack("<"+"ii"*num_events, events_b)
-		L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
+		#L = struct.unpack("<"+"ii"*num_events, events_b)
+		#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
+		L = bytes_to_events(events_b, num_events)
 		return L
 		tofs = [L[i*2] for i in range(num_events)]
 		pixids = [L[i*2+1] for i in range(num_events)]
@@ -60,8 +66,9 @@ class AdaraEventPacket(AdaraRawPacket):
 def parse_bank_section(b):
 	bank_id = int.from_bytes(b[:4], "little")
 	event_count = int.from_bytes(b[4:8], "little")
-	L = struct.unpack("<"+"ii"*event_count, b[8:8+2*4*event_count])
-	L = [(L[i], L[i+1]) for i in range(len(L)//2)]
+	#L = struct.unpack("<"+"ii"*event_count, b[8:8+2*4*event_count])
+	#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
+	L = bytes_to_events(b[8:8+2*4*event_count], event_count)
 	assert len(L) == event_count
 	r = {}
 	r["bank_id"] = bank_id
