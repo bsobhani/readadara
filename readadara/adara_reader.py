@@ -253,7 +253,8 @@ class AdaraRunReader:
 		#paths = list(os.walk(str(self.run_number)))
 		paths = self.get_all_files()
 		paths = [p for p in paths if str(self.run_number) in p]
-		paths = [p for p in paths if "ds00000001" in p]
+		#paths = [p for p in paths if "ds00000001" in p]
+		paths = [p for p in paths if "m00000001" in p]
 		paths = sorted(paths)
 		return paths
 	def read_generator(self):
