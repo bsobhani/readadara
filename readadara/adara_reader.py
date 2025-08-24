@@ -45,11 +45,6 @@ class AdaraRawPacket:
 		#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 		L = bytes_to_events(events_b, num_events)
 		return L
-		tofs = [L[i*2] for i in range(num_events)]
-		pixids = [L[i*2+1] for i in range(num_events)]
-		#return L
-		#return [np.array(tofs), np.array(pixids)]
-		return [tofs, pixids]
 	def get_tof_offset(self):
 		return int.from_bytes(self.get_tof_offset_b(), "little")
 		
@@ -59,6 +54,12 @@ class AdaraRawPacket:
 		return self.packet_b[16+12:16+13]
 	def get_accelerator_cycle(self):
 		return int.from_bytes(self.get_accelerator_cycle_b(), "little")
+	def to_dict(self):
+		d = {}
+		keys_functions = [("format_int", self.get_format_int), ("timestamp", self.get_timestamp), ("charge", self.get_charge), ("events", self.get_events)]
+		for k,f in keys_functions:
+			d[k] = f()
+		return d
 
 class AdaraEventPacket(AdaraRawPacket):
 	pass
@@ -181,6 +182,8 @@ class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
 			assert pv_id not in L.keys()
 			L[(self.get_device_id(), pv_id)] = d
 		return L
+	def get_events(self):
+		return []
 		
 
 class AdaraFileReader:
