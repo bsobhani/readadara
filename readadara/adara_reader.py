@@ -184,7 +184,58 @@ class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
 		return L
 	def get_events(self):
 		return []
+
+class Descriptors:
+	def __init__(self):
+		self.pv_dict = {}
+	def handle_descriptor(self, p):
+		if p.get_format_int() == 0x800000:
+			self.pv_dict = {**self.pv_dict, **p.get_pv_dict()}
+	def id_to_pv_name(self, identifier):
+		return self.pv_dict[identifier]["pv_name"]
+	def pv_name_to_id(self, pv_name):
+		for k,v in self.pv_dict.items():
+			if v["pv_name"] == pv_name:
+				return k
+	def get_pv_names(self):
+		return [e["pv_name"] for e in self.pv_dict.values()]
 		
+	
+class DoubleArchiver:
+	def __init__(self):
+		self.descriptors = Descriptors()
+		self.data_dict = {}
+	def archive_packet(self, p):
+		if p.get_format_int() != 0x800200:
+			return
+		#print("archiving packet", p)
+		did = p.get_device_id()
+		pid = p.get_variable_id()
+		#print(self.descriptors.id_to_pv_name((did, pid)))
+		if (did, pid) not in self.data_dict.keys():
+			self.data_dict[(did, pid)] = []
+		self.data_dict[(did, pid)].append(p)
+	def get_data_by_id(self, identifier):
+		if identifier not in self.data_dict.keys():
+			#print(identifier, "not in:", self.data_dict.keys())
+			return None
+		return self.data_dict[identifier]
+	def get_data_by_pv_name(self, pv_name):
+		identifier = self.descriptors.pv_name_to_id(pv_name)
+		return self.get_data_by_id(identifier)
+	def get_double_by_pv_name(self, pv_name, t):
+		data = self.get_data_by_pv_name(pv_name)
+		if data is None:
+			return None
+		#print(data)
+		for i in range(len(data)):
+			p = data[i]
+			print(p.get_timestamp(), t)
+			if t<=p.get_timestamp():
+				return p
+			#if t<p.get_timestamp():
+			#	return data[i-1]
+	
 
 class AdaraFileReader:
 	def __init__(self, filename=None):

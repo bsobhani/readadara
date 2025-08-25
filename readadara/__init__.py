@@ -1,1 +1,1 @@
-from .adara_reader import AdaraFileReader, AdaraMultiFileReader, AdaraRunReader
+from .adara_reader import AdaraFileReader, AdaraMultiFileReader, AdaraRunReader, DoubleArchiver
