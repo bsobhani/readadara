@@ -199,6 +199,11 @@ class Descriptors:
 				return k
 	def get_pv_names(self):
 		return [e["pv_name"] for e in self.pv_dict.values()]
+	def packet_to_pv_name(self, p):
+		did = p.get_device_id()
+		pid = p.get_variable_id()
+		return self.id_to_pv_name((did, pid))
+		
 		
 	
 class DoubleArchiver:
@@ -206,6 +211,7 @@ class DoubleArchiver:
 		self.descriptors = Descriptors()
 		self.data_dict = {}
 	def archive_packet(self, p):
+		self.descriptors.handle_descriptor(p)
 		if p.get_format_int() != 0x800200:
 			return
 		#print("archiving packet", p)
