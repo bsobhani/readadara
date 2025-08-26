@@ -41,8 +41,6 @@ class AdaraRawPacket:
 	def get_events_(self):
 		events_b = self.get_events_b()
 		num_events = len(events_b)//8
-		#L = struct.unpack("<"+"ii"*num_events, events_b)
-		#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 		L = bytes_to_events(events_b, num_events)
 		return L
 	def get_tof_offset(self):
@@ -67,8 +65,6 @@ class AdaraEventPacket(AdaraRawPacket):
 def parse_bank_section(b):
 	bank_id = int.from_bytes(b[:4], "little")
 	event_count = int.from_bytes(b[4:8], "little")
-	#L = struct.unpack("<"+"ii"*event_count, b[8:8+2*4*event_count])
-	#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 	L = bytes_to_events(b[8:8+2*4*event_count], event_count)
 	assert len(L) == event_count
 	r = {}
@@ -218,13 +214,8 @@ class DoubleArchiver:
 		self.descriptors.handle_descriptor(p)
 		if p.get_format_int() not in [0x800100, 0x800200]:
 			return
-		#print("archiving packet", p)
 		did = p.get_device_id()
 		pid = p.get_variable_id()
-		#if p.get_format_int()==0x800100:
-		#	print("int packet", self.descriptors.packet_to_pv_name(p))
-		#print(self.descriptors.get_pv_names())
-		#print(self.descriptors.id_to_pv_name((did, pid)))
 		if (did, pid) not in self.data_dict.keys():
 			self.data_dict[(did, pid)] = []
 		self.data_dict[(did, pid)].append(p)
@@ -240,14 +231,10 @@ class DoubleArchiver:
 		data = self.get_data_by_pv_name(pv_name)
 		if data is None:
 			return None
-		#print(data)
 		for i in range(len(data)):
 			p = data[i]
-			#print(p.get_timestamp(), t)
 			if t<=p.get_timestamp():
 				return p
-			#if t<p.get_timestamp():
-			#	return data[i-1]
 	
 
 class AdaraFileReader:
@@ -271,9 +258,7 @@ class AdaraFileReader:
 		count = 0
 		for p in self.packets:
 			count += 1
-			#event_lengths.append(len(p.get_events_b()))
-			#all_events_b += p.get_events_b()
-			if p.get_format_int()!=768:
+			if p.get_format_int()!=0x300:
 				continue
 			timestamps.append(p.get_timestamp())
 			all_events_b_L.append(p.get_events_b())
@@ -317,7 +302,6 @@ class AdaraRunReader:
 		base_path = "/SNSlocal/sms/data/"
 		return get_all_files(base_path)
 	def get_run_files(self):
-		#paths = list(os.walk(str(self.run_number)))
 		paths = self.get_all_files()
 		paths = [p for p in paths if str(self.run_number) in p]
 		#paths = [p for p in paths if "ds00000001" in p]
