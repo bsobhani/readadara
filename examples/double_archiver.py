@@ -5,7 +5,7 @@ def read_doubles(af):
 	pv_dict = {}
 	double_archiver = DoubleArchiver()
 	for p in af.read_generator():
-		if p.get_format_int() != 0x800200 and p.get_format_int() != 0x800000:
+		if p.get_format_int() not in [0x800000, 0x800100, 0x800200]:
 			print(p)
 			continue
 		double_archiver.archive_packet(p)
