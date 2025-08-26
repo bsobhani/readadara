@@ -227,15 +227,21 @@ class DoubleArchiver:
 	def get_data_by_pv_name(self, pv_name):
 		identifier = self.descriptors.pv_name_to_id(pv_name)
 		return self.get_data_by_id(identifier)
-	def get_double_by_pv_name(self, pv_name, t):
+	def get_double_by_pv_name(self, pv_name, t, method="after"):
 		data = self.get_data_by_pv_name(pv_name)
 		if data is None:
 			return None
 		for i in range(len(data)):
 			p = data[i]
 			if t<=p.get_timestamp():
+				if method=="before":
+					if i<1:
+						return None
+					return data[i-1]
 				return p
 	
+		if method == "before":
+			return data[-1]
 
 class AdaraFileReader:
 	def __init__(self, filename=None):
