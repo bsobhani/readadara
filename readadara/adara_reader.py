@@ -154,6 +154,10 @@ class AdaraDoublePacket(AdaraRawPacket):
 	def get_value(self):
 		return struct.unpack("<d", self.packet_b[28:36])
 
+class AdaraIntPacket(AdaraDoublePacket):
+	def get_value(self):
+		return struct.unpack("<i", self.packet_b[28:32])
+	
 
 class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
 	def get_descriptor_length(self):
@@ -212,11 +216,14 @@ class DoubleArchiver:
 		self.data_dict = {}
 	def archive_packet(self, p):
 		self.descriptors.handle_descriptor(p)
-		if p.get_format_int() != 0x800200:
+		if p.get_format_int() not in [0x800100, 0x800200]:
 			return
 		#print("archiving packet", p)
 		did = p.get_device_id()
 		pid = p.get_variable_id()
+		#if p.get_format_int()==0x800100:
+		#	print("int packet", self.descriptors.packet_to_pv_name(p))
+		#print(self.descriptors.get_pv_names())
 		#print(self.descriptors.id_to_pv_name((did, pid)))
 		if (did, pid) not in self.data_dict.keys():
 			self.data_dict[(did, pid)] = []
@@ -236,7 +243,7 @@ class DoubleArchiver:
 		#print(data)
 		for i in range(len(data)):
 			p = data[i]
-			print(p.get_timestamp(), t)
+			#print(p.get_timestamp(), t)
 			if t<=p.get_timestamp():
 				return p
 			#if t<p.get_timestamp():
@@ -341,6 +348,8 @@ def read_packet(f):
 		return AdaraDeviceDescriptorPacket(packet_b)
 	if format_int == 0x800200:
 		return AdaraDoublePacket(packet_b)
+	if format_int == 0x800100:
+		return AdaraIntPacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
 
