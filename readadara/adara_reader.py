@@ -250,6 +250,8 @@ class AdaraFileReader:
 		return self.filename
 	def set_filename(self, filename):
 		self.filename = filename
+	def get_size(self):
+		return os.path.getsize(self.get_filename())
 	def read(self):
 		f = open(self.get_filename(), "rb")
 		self.packets = read_all_packets(f)
@@ -283,6 +285,9 @@ class AdaraMultiFileReader:
 			g = reader.read_generator()
 			for packet in g:
 				yield packet
+	def get_size(self):
+		return sum([AdaraFileReader(fn).get_size() for fn in self.filename_list])
+
 
 def get_all_files(base_path):
 	try:
@@ -304,18 +309,21 @@ def get_all_files(base_path):
 class AdaraRunReader:
 	def __init__(self, run_number):
 		self.run_number = int(run_number)
+		self.fr = AdaraMultiFileReader(self.get_run_files())
 	def get_all_files(self):
 		base_path = "/SNSlocal/sms/data/"
 		return get_all_files(base_path)
 	def get_run_files(self):
 		paths = self.get_all_files()
-		paths = [p for p in paths if str(self.run_number) in p]
+		paths = [p for p in paths if "run-"+str(self.run_number)+".adara" in p]
 		#paths = [p for p in paths if "ds00000001" in p]
 		paths = [p for p in paths if "m00000001" in p]
 		paths = sorted(paths)
 		return paths
 	def read_generator(self):
-		return AdaraMultiFileReader(self.get_run_files()).read_generator()
+		return self.fr.read_generator()
+	def get_size(self):
+		return self.fr.get_size()
 
 def read_packet(f):
 	p = f.tell()
