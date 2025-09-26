@@ -230,16 +230,6 @@ def search_binary_closest(data, t):
 		return search_binary_closest(data[middle_i:], t)
 	return search_binary_closest(data[:middle_i], t)
 
-def search_binary_closest_index(data, t, start, end):
-	if end == start + 1:
-		return start
-	middle_i = start + (end - start)//2
-	if data[middle_i].get_timestamp() < t:
-		return search_binary_closest_index(data, t, middle_i, end)
-	return search_binary_closest_index(data, t, start, middle_i)
-	
-	
-
 def search_binary(data, t, method):
 	p_i = search_binary_closest_index(data, t, 0, len(data))
 	if method =="before" and data[p_i].get_timestamp() > t:
