@@ -204,6 +204,60 @@ class Descriptors:
 		pid = p.get_variable_id()
 		return self.id_to_pv_name((did, pid))
 		
+def search_linear(data, t, method):
+	pprev = data[0]
+	for i in range(len(data)):
+		p = data[i]
+		assert p.get_timestamp() >= pprev.get_timestamp()
+		pprev = p
+		if t<=p.get_timestamp():
+			if method=="before":
+				if i<1:
+					return None
+				return data[i-1]
+			return p
+	
+	if method == "before":
+		return data[-1]
+
+def search_binary_closest(data, t):
+	if len(data) == 1:
+		return data[0]
+	middle_i = len(data)//2
+	diff_middle = abs(data[middle_i].get_timestamp() - t)
+	diff_first = abs(data[0].get_timestamp() - t)
+	if diff_middle < diff_first:
+		return search_binary_closest(data[middle_i:], t)
+	return search_binary_closest(data[:middle_i], t)
+
+def search_binary_closest_index(data, t, start, end):
+	if end == start + 1:
+		return start
+	middle_i = start + (end - start)//2
+	if data[middle_i].get_timestamp() < t:
+		return search_binary_closest_index(data, t, middle_i, end)
+	return search_binary_closest_index(data, t, start, middle_i)
+	
+	
+
+def search_binary(data, t, method):
+	p_i = search_binary_closest_index(data, t, 0, len(data))
+	if method =="before" and data[p_i].get_timestamp() > t:
+		if p_i < 1:
+			#return data[0]
+			return None
+		if not (data[p_i - 1].get_timestamp() <= t):
+			print(data[p_i - 1].get_timestamp(), t, data[p_i].get_timestamp())
+		assert data[p_i - 1].get_timestamp() <= data[p_i].get_timestamp()
+		assert data[p_i - 1].get_timestamp() <= t
+		return data[p_i - 1]
+	if method =="after" and data[p_i].get_timestamp() < t:
+		if p_i == len(data) - 1:
+			return None
+		assert data[p_i + 1].get_timestamp() >= t
+		return data[p_i + 1]
+	return data[p_i]
+
 		
 	
 class DoubleArchiver:
@@ -231,17 +285,9 @@ class DoubleArchiver:
 		data = self.get_data_by_pv_name(pv_name)
 		if data is None:
 			return None
-		for i in range(len(data)):
-			p = data[i]
-			if t<=p.get_timestamp():
-				if method=="before":
-					if i<1:
-						return None
-					return data[i-1]
-				return p
-	
-		if method == "before":
-			return data[-1]
+		#return search_linear(data, t, method)
+		#assert search_linear(data, t, method).get_timestamp() == search_binary(data, t, method).get_timestamp()
+		return search_binary(data, t, method)
 
 class AdaraFileReader:
 	def __init__(self, filename=None):
