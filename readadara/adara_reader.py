@@ -10,6 +10,7 @@ def packet_bytes_to_format_int(packet_bytes):
 def bytes_to_events(events_b, num_events):
 	L = struct.unpack("<"+"ii"*num_events, events_b)
 	L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
+	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
 	return L
 
 class AdaraRawPacket:
@@ -66,6 +67,8 @@ def parse_bank_section(b):
 	bank_id = int.from_bytes(b[:4], "little")
 	event_count = int.from_bytes(b[4:8], "little")
 	L = bytes_to_events(b[8:8+2*4*event_count], event_count)
+	#for e in L:
+	#	e["bank_id"] = bank_id
 	assert len(L) == event_count
 	r = {}
 	r["bank_id"] = bank_id
@@ -114,6 +117,14 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 			source_section_size = calc_source_section_size(source_section)
 			pointer += source_section_size
 		return source_sections
+	def get_banks(self):
+		banks = []
+		source_sections = self.get_source_sections()
+		for source_section in source_sections:
+			bank_sections = source_section["bank_sections"]
+			banks += bank_sections
+		return banks
+		
 
 	def get_events_(self):
 		source_sections = self.get_source_sections()
