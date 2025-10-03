@@ -3,6 +3,7 @@ import numpy as np
 import struct
 import time
 import xml.etree.ElementTree as ET
+import threading
 
 def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
@@ -15,23 +16,23 @@ def bytes_to_events(events_b, num_events):
 
 class AdaraRawPacket:
 	def get_payload_length(self):
-		return int.from_bytes(self.packet_b[:4], "little")
+		return int.from_bytes(self.get_packet_b()[:4], "little")
 	def get_format_int(self):
-		return int.from_bytes(self.packet_b[4:8], "little")
+		return int.from_bytes(self.get_packet_b()[4:8], "little")
 	def get_timestamp_s(self):
-		return int.from_bytes(self.packet_b[8:12], "little")
+		return int.from_bytes(self.get_packet_b()[8:12], "little")
 	def get_timestamp_ns(self):
-		return int.from_bytes(self.packet_b[12:16], "little")
+		return int.from_bytes(self.get_packet_b()[12:16], "little")
 	def get_timestamp(self):
 		return self.get_timestamp_s() + self.get_timestamp_ns()*10**(-9)
 	def get_length(self):
-		return len(self.packet_b)
+		return len(self.get_packet_b())
 	def get_events_b(self):
-		return self.packet_b[16+24:]
+		return self.get_packet_b()[16+24:]
 	def get_charge_b(self):
-		return self.packet_b[16+8:16+11]
+		return self.get_packet_b()[16+8:16+11]
 	def get_tof_offset_b(self):
-		return self.packet_b[16+20:16+24]
+		return self.get_packet_b()[16+20:16+24]
 	def get_charge(self):
 		row = int.from_bytes(self.get_charge_b(), "little")
 		pc_10 = row
@@ -50,7 +51,7 @@ class AdaraRawPacket:
 	def __init__(self, packet_b):
 		self.packet_b = packet_b
 	def get_accelerator_cycle_b(self):
-		return self.packet_b[16+12:16+13]
+		return self.get_packet_b()[16+12:16+13]
 	def get_accelerator_cycle(self):
 		return int.from_bytes(self.get_accelerator_cycle_b(), "little")
 	def to_dict(self):
@@ -59,6 +60,8 @@ class AdaraRawPacket:
 		for k,f in keys_functions:
 			d[k] = f()
 		return d
+	def get_packet_b(self):
+		return self.packet_b
 
 class AdaraEventPacket(AdaraRawPacket):
 	pass
@@ -107,7 +110,7 @@ def calc_source_section_size(source_section):
 	
 class AdaraBankedEventPacket(AdaraRawPacket):
 	def get_source_sections_b(self):
-		return self.packet_b[16+16:]
+		return self.get_packet_b()[16+16:]
 	def get_source_sections(self):
 		pointer = 0
 		source_sections = []
@@ -137,9 +140,24 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 		return events
 	
 	def get_accelerator_cycle_b(self):
-		return self.packet_b[16+8:16+12]
+		return self.get_packet_b()[16+8:16+12]
 	
-		
+f_lock = threading.Lock()		
+class AdaraBankedEventPacketLazy(AdaraBankedEventPacket):
+	def __init__(self, f, position):
+		self.f = f
+		self.position = position
+	def get_packet_b(self):
+		f_lock.acquire()
+		self.f.seek(self.position)
+		payload_length_b = self.f.read(4)
+		payload_length = int.from_bytes(payload_length_b, "little")
+		self.f.seek(self.position)
+		packet_b = self.f.read(payload_length + 16)
+		f_lock.release()
+		return packet_b
+
+	
 	
 class AdaraRTDLPacket(AdaraRawPacket):
 	def get_charge_b(self):
@@ -370,7 +388,7 @@ class AdaraRunReader:
 	def get_size(self):
 		return self.fr.get_size()
 
-def read_packet(f):
+def read_packet(f, shared_file):
 	p = f.tell()
 	payload_length_b = f.read(4)
 	payload_length = int.from_bytes(payload_length_b, "little")
@@ -386,6 +404,8 @@ def read_packet(f):
 	if format_int == 0:
 		return AdaraRawPacket(packet_b)
 	if format_int == 4194305:
+		if shared_file is not None:
+			return AdaraBankedEventPacketLazy(shared_file, p)
 		return AdaraBankedEventPacket(packet_b)
 	if format_int == 0x800000:
 		return AdaraDeviceDescriptorPacket(packet_b)
@@ -396,11 +416,15 @@ def read_packet(f):
 		
 	return AdaraNullPacket(packet_b)
 
-def read_packets_generator(f):
-	p = read_packet(f)
+def read_packets_generator(f, lazy=True):
+	if lazy:
+		shared_file = open(f.name, "rb")
+	else:
+		shared_file = None
+	p = read_packet(f, shared_file)
 	while p is not None:
 		yield p
-		p = read_packet(f)
+		p = read_packet(f, shared_file)
 
 def read_all_packets(f):
 	return list(read_packets_generator(f))
