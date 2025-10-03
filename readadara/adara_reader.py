@@ -66,7 +66,20 @@ class AdaraRawPacket:
 class AdaraEventPacket(AdaraRawPacket):
 	pass
 
-def parse_bank_section(b):
+class PacketBank:
+	def __init__(self, b):
+		self.b = b
+	def get_bank_id(self):
+		return int.from_bytes(self.b[:4], "little")
+	def get_event_count(self):
+		return int.from_bytes(self.b[4:8], "little")
+	def get_banked_events(self):
+		event_count = self.get_event_count()
+		return bytes_to_events(self.b[8:8+2*4*event_count], event_count)
+	
+		
+
+def parse_bank_section_old(b):
 	bank_id = int.from_bytes(b[:4], "little")
 	event_count = int.from_bytes(b[4:8], "little")
 	L = bytes_to_events(b[8:8+2*4*event_count], event_count)
@@ -89,7 +102,8 @@ def parse_source_section(b):
 	for i in range(bank_count):
 		#bank_section_b = b[16+i*4:16+i*4+4]
 		bank_section_b = b[pointer+16:]
-		bank_section = parse_bank_section(bank_section_b)
+		#bank_section = parse_bank_section(bank_section_b)
+		bank_section = PacketBank(bank_section_b)
 		bank_sections.append(bank_section)
 		bss = calc_bank_section_size(bank_section)
 		pointer += bss
@@ -102,7 +116,8 @@ def parse_source_section(b):
 	return r
 	
 def calc_bank_section_size(bank_section):
-	return 8 + bank_section["event_count"]*8
+	#return 8 + bank_section["event_count"]*8
+	return 8 + bank_section.get_event_count()*8
 
 def calc_source_section_size(source_section):
 	bank_sections_size = sum([calc_bank_section_size(bank_section) for bank_section in source_section["bank_sections"]])
