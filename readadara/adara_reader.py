@@ -63,6 +63,75 @@ class AdaraRawPacket:
 	def get_packet_b(self):
 		return self.packet_b
 
+def parse_mapping_data_shorthand(b):
+	d = {}
+	d["base_physical_id"] = int.from_bytes(b[0:4], "little")
+	two_bytes = int.from_bytes(b[4:6], "little")
+	d["count"] = two_bytes & 0x8000
+	d["is_shorthand"] = two_bytes & 0x8000 == 0x8000
+	d["bank_id"] = int.from_bytes(b[6:8], "little")
+	d["stopping_physical_id"] = int.from_bytes(b[8:12], "little")
+	d["base_logical_id"] = int.from_bytes(b[12:16], "little")
+	d["logical_step"] = int.from_bytes(b[36:38], "little")
+	d["physical_step"] = int.from_bytes(b[38:40], "little")
+	d["stopping_logical_id"] = int.from_bytes(b[12:16], "little")
+	return d
+
+def pixid_in_range(pixid, pixid_start, pixid_end):
+	if pixid >= pixid_start and pixid <= pixid_end:
+		return True
+	return False
+
+class AdaraPixelMappingTablePacket(AdaraRawPacket):
+	def get_num_banks(self):
+		return int.from_bytes(self.get_packet_b()[16:20], "little")
+	"""
+	def get_base_physical_id(self):
+		return int.from_bytes(self.get_packet_b()[20:24], "little")
+	def get_count(self):
+		two_bytes = int.from_bytes(self.get_packet_b()[24:26], "little")
+		return two_bytes & 0x8000
+	def is_shorthand(self):
+		two_bytes = int.from_bytes(self.get_packet_b()[24:26], "little")
+		return two_bytes & 0x8000 == 0x8000
+	def get_bank_id(self):
+		return int.from_bytes(self.get_packet_b()[26:28], "little")
+	def get_logical_ids(self):
+		return struct.unpack("<"+"i"*self.get_count(), self.get_packet_b()[28:])
+	def get_stopping_physical_id(self):
+		return int.from_bytes(self.get_packet_b()[28:32], "little")
+	def get_base_logical_id(self):
+		return int.from_bytes(self.get_packet_b()[32:36], "little")
+	def get_logical_step(self):
+		return int.from_bytes(self.get_packet_b()[36:38], "little")
+	def get_physical_step(self):
+		return int.from_bytes(self.get_packet_b()[38:40], "little")
+	def get_stopping_logical_id(self):
+		return int.from_bytes(self.get_packet_b()[40:44], "little")
+	"""
+	def get_mapping_data(self):
+		num_banks = self.get_num_banks()
+		mapping_data_list = []
+		for bank in range(num_banks):
+			b = self.get_packet_b()[20+bank*24:20+bank*24+24]
+			mapping_data = parse_mapping_data_shorthand(b)
+			mapping_data_list.append(mapping_data)
+		return mapping_data_list
+	def get_banks_in_pixel_range(self, pixel_start, pixel_end):
+		bank_ids = set([])
+		mapping_data = self.get_mapping_data()
+		for entry in mapping_data:
+			if entry["bank_id"] not in bank_ids:
+				if pixid_in_range(entry["base_logical_id"], pixel_start, pixel_end):
+					bank_ids.add(entry["bank_id"])
+				if pixid_in_range(entry["stopping_logical_id"], pixel_start, pixel_end):
+					bank_ids.add(entry["bank_id"])
+		return bank_ids
+
+		
+		
+	
+
 class AdaraEventPacket(AdaraRawPacket):
 	pass
 
@@ -150,7 +219,8 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 		for source_section in source_sections:
 			bank_sections = source_section["bank_sections"]
 			for bank_section in bank_sections:
-				events += bank_section["banked_events"]
+				#events += bank_section["banked_events"]
+				events += bank_section.get_banked_events()
 
 		return events
 	
@@ -428,6 +498,8 @@ def read_packet(f, shared_file):
 		return AdaraDoublePacket(packet_b)
 	if format_int == 0x800100:
 		return AdaraIntPacket(packet_b)
+	if format_int == 0x410201:
+		return AdaraPixelMappingTablePacket(packet_b)
 		
 	return AdaraNullPacket(packet_b)
 
