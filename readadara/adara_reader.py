@@ -9,7 +9,7 @@ def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
 
 def bytes_to_events(events_b, num_events):
-	L = struct.unpack("<"+"ii"*num_events, events_b)
+	L = struct.unpack("<"+"II"*num_events, events_b)
 	L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
 	return L
@@ -118,15 +118,20 @@ class AdaraPixelMappingTablePacket(AdaraRawPacket):
 			mapping_data_list.append(mapping_data)
 		return mapping_data_list
 	def get_banks_in_pixel_range(self, pixel_start, pixel_end):
+		pixel_start = pixel_start & 0x7FFFFFFF
+		pixel_end = pixel_end & 0x7FFFFFFF
 		bank_ids = set([])
 		mapping_data = self.get_mapping_data()
 		for entry in mapping_data:
+			#print(pixel_start, mapping_data)
 			if entry["bank_id"] not in bank_ids:
 				if pixid_in_range(entry["base_logical_id"], pixel_start, pixel_end):
 					bank_ids.add(entry["bank_id"])
 				if pixid_in_range(entry["stopping_logical_id"], pixel_start, pixel_end):
 					bank_ids.add(entry["bank_id"])
 		return bank_ids
+	def get_events(self):
+		return []
 
 		
 		
