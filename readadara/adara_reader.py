@@ -8,12 +8,21 @@ import threading
 def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
 
+"""
 def bytes_to_events(events_b, num_events):
 	L = struct.unpack("<"+"II"*num_events, events_b)
 	L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
 	return L
-
+"""
+def bytes_to_events(events_b, num_events):
+	#L = struct.unpack("<"+"II"*num_events, events_b)
+	#L = struct.unpack("<"+"II"*num_events, events_b)
+	#L = np.frombuffer(events_b, dtype=np.uint32)
+	L = list(struct.iter_unpack("<II", events_b))
+	#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
+	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
+	return L
 class AdaraRawPacket:
 	def get_payload_length(self):
 		return int.from_bytes(self.get_packet_b()[:4], "little")
@@ -144,14 +153,39 @@ class PacketBank:
 	def __init__(self, b):
 		self.b = b
 	def get_bank_id(self):
-		return int.from_bytes(self.b[:4], "little")
+		return int.from_bytes(self.get_b()[:4], "little")
 	def get_event_count(self):
-		return int.from_bytes(self.b[4:8], "little")
+		return int.from_bytes(self.get_b()[4:8], "little")
 	def get_banked_events(self):
 		event_count = self.get_event_count()
-		return bytes_to_events(self.b[8:8+2*4*event_count], event_count)
-	
+		return bytes_to_events(self.get_b()[8:8+2*4*event_count], event_count)
+	def get_pixel_histogram(self):
+		event_count = self.get_event_count()
+		events_b = self.get_b()[8:8+2*4*event_count]
+		events = np.frombuffer(events_b, dtype='<u4').reshape(-1, 2)
+		tofs = events[:, 0]
+		pixels = events[:, 1]
+		return np.bincount(pixels)
+	def get_np_events(self):
+		event_count = self.get_event_count()
+		events_b = self.get_b()[8:8+2*4*event_count]
+		events = np.frombuffer(events_b, dtype='<u4').reshape(-1, 2)
+		return events
+	def get_b(self):
+		return self.b
 		
+	
+class PacketBankLazy(PacketBank):
+	def __init__(self, f, position, size):
+		self.f = f
+		self.position = position	
+		self.size = size
+	def get_b(self):
+		f_lock.acquire()
+		self.f.seek(self.position)
+		packet_b = self.f.read(self.size)
+		f_lock.release()
+		return packet_b
 
 def parse_bank_section_old(b):
 	bank_id = int.from_bytes(b[:4], "little")
@@ -166,6 +200,33 @@ def parse_bank_section_old(b):
 	r["banked_events"] = L
 	return r
 	
+def parse_source_section_lazy(f, start, b):
+	source_id = int.from_bytes(b[:4], "little")
+	intra_pulse_time = int.from_bytes(b[4:8], "little")
+	tof_offset = int.from_bytes(b[8:12], "little")
+	bank_count = int.from_bytes(b[12:16], "little")
+	bank_sections = []
+	pointer = 0
+	for i in range(bank_count):
+		#bank_section_b = b[16+i*4:16+i*4+4]
+		bank_section_b = b[pointer+16:]
+		#bank_section = parse_bank_section(bank_section_b)
+		#bank_section = PacketBank(bank_section_b)
+		pb = PacketBank(bank_section_b)
+		bank_section = PacketBankLazy(f, start+pointer+16, len(bank_section_b))
+		#print(pb.get_bank_id(), bank_section.get_bank_id())
+		#assert pb.get_bank_id() == bank_section.get_bank_id()
+		bank_sections.append(bank_section)
+		bss = calc_bank_section_size(bank_section)
+		pointer += bss
+	r = {}
+	r["source_id"] = source_id
+	r["intra_pulse_time"] = intra_pulse_time
+	r["tof_offset"] = tof_offset
+	r["bank_count"] = bank_count
+	r["bank_sections"] = bank_sections
+	return r
+
 def parse_source_section(b):
 	source_id = int.from_bytes(b[:4], "little")
 	intra_pulse_time = int.from_bytes(b[4:8], "little")
@@ -246,7 +307,16 @@ class AdaraBankedEventPacketLazy(AdaraBankedEventPacket):
 		packet_b = self.f.read(payload_length + 16)
 		f_lock.release()
 		return packet_b
-
+	def get_source_sections(self):
+		pointer = 0
+		source_sections = []
+		while pointer < len(self.get_source_sections_b()):
+			#source_section = parse_source_section(self.get_source_sections_b()[pointer:])
+			source_section = parse_source_section_lazy(self.f, self.position + 32 + pointer, self.get_source_sections_b()[pointer:])
+			source_sections.append(source_section)
+			source_section_size = calc_source_section_size(source_section)
+			pointer += source_section_size
+		return source_sections
 	
 	
 class AdaraRTDLPacket(AdaraRawPacket):
@@ -410,6 +480,7 @@ class AdaraFileReader:
 		self.packets = read_all_packets(f)
 	def read_generator(self):
 		f = open(self.get_filename(), "rb")
+		self.f = f
 		return read_packets_generator(f)
 	
 	def get_all_events(self):
@@ -438,6 +509,7 @@ class AdaraMultiFileReader:
 			g = reader.read_generator()
 			for packet in g:
 				yield packet
+			reader.f.close()
 	def get_size(self):
 		return sum([AdaraFileReader(fn).get_size() for fn in self.filename_list])
 
