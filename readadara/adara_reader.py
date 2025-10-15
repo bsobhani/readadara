@@ -81,9 +81,9 @@ def parse_mapping_data_shorthand(b):
 	d["bank_id"] = int.from_bytes(b[6:8], "little")
 	d["stopping_physical_id"] = int.from_bytes(b[8:12], "little")
 	d["base_logical_id"] = int.from_bytes(b[12:16], "little")
-	d["logical_step"] = int.from_bytes(b[36:38], "little")
-	d["physical_step"] = int.from_bytes(b[38:40], "little")
-	d["stopping_logical_id"] = int.from_bytes(b[12:16], "little")
+	d["logical_step"] = int.from_bytes(b[16:18], "little")
+	d["physical_step"] = int.from_bytes(b[18:20], "little")
+	d["stopping_logical_id"] = int.from_bytes(b[20:24], "little")
 	return d
 
 def pixid_in_range(pixid, pixid_start, pixid_end):
@@ -120,11 +120,18 @@ class AdaraPixelMappingTablePacket(AdaraRawPacket):
 	"""
 	def get_mapping_data(self):
 		num_banks = self.get_num_banks()
+		payload_length = self.get_payload_length()
 		mapping_data_list = []
-		for bank in range(num_banks):
-			b = self.get_packet_b()[20+bank*24:20+bank*24+24]
+		#for bank in range(num_banks):
+		bytes_read = 4
+		#i = 0
+		while bytes_read < payload_length:
+			#b = self.get_packet_b()[20+i*24:20+i*24+24]
+			b = self.get_packet_b()[16+bytes_read:20+bytes_read+24]
 			mapping_data = parse_mapping_data_shorthand(b)
 			mapping_data_list.append(mapping_data)
+			#i += 1
+			bytes_read += 24
 		return mapping_data_list
 	def get_banks_in_pixel_range(self, pixel_start, pixel_end):
 		pixel_start = pixel_start & 0x7FFFFFFF
@@ -132,11 +139,13 @@ class AdaraPixelMappingTablePacket(AdaraRawPacket):
 		bank_ids = set([])
 		mapping_data = self.get_mapping_data()
 		for entry in mapping_data:
-			#print(pixel_start, mapping_data)
 			if entry["bank_id"] not in bank_ids:
 				if pixid_in_range(entry["base_logical_id"], pixel_start, pixel_end):
+					print("adding bank because base", entry["bank_id"])
 					bank_ids.add(entry["bank_id"])
 				if pixid_in_range(entry["stopping_logical_id"], pixel_start, pixel_end):
+					print("adding bank because stop", entry["bank_id"])
+					print("pm_base pm_stop pixel_start pixel_end", entry["base_logical_id"], entry["stopping_logical_id"], pixel_start, pixel_end)
 					bank_ids.add(entry["bank_id"])
 		return bank_ids
 	def get_events(self):
@@ -509,7 +518,7 @@ class AdaraMultiFileReader:
 			g = reader.read_generator()
 			for packet in g:
 				yield packet
-			reader.f.close()
+			#reader.f.close()
 	def get_size(self):
 		return sum([AdaraFileReader(fn).get_size() for fn in self.filename_list])
 
@@ -580,15 +589,21 @@ def read_packet(f, shared_file):
 		
 	return AdaraNullPacket(packet_b)
 
+#shared_file = None
 def read_packets_generator(f, lazy=True):
+	#global shared_file
+	#if lazy and shared_file is None:
 	if lazy:
 		shared_file = open(f.name, "rb")
+		#shared_file = f
 	else:
 		shared_file = None
 	p = read_packet(f, shared_file)
 	while p is not None:
 		yield p
 		p = read_packet(f, shared_file)
+	#if shared_file is not None:
+	#	shared_file.close()
 
 def read_all_packets(f):
 	return list(read_packets_generator(f))
