@@ -14,6 +14,8 @@ def print_pixel_mapping_table(af):
 			print("Base logical ID:",p.get_base_logical_id())
 			print("Stopping logical ID:",p.get_stopping_logical_id())
 			"""
+			print("Payload length:",p.get_payload_length())
+			print("Num banks:",p.get_num_banks())
 			print("Mapping data:",p.get_mapping_data())
 			print(len(p.get_mapping_data()))
 			count+=1
