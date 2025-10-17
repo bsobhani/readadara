@@ -570,12 +570,12 @@ ADARA_HELLO_PACKET = struct.pack('IIIII', 4, CLIENT_HELLO_TYPE<<8, 0 , 0, 0)
 
 
 class BufferedStream:
-	def __init__(self):
+	def __init__(self, ip, port):
 		self.position = 0
 		self.first_position = 0
 		self.running_buffer = b''
 		self.sd = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-		self.sd.connect(('10.111.30.150', 31415))
+		self.sd.connect((ip, port))
 		self.sd.send(ADARA_HELLO_PACKET)
 		self.max_buffer_size = 10000
 	def shrink_buffer(self):
@@ -602,8 +602,8 @@ class BufferedStream:
 
 
 class AdaraLiveStreamReader(AdaraFileReader):
-	def __init__(self):
-		self.buffered_stream = BufferedStream()
+	def __init__(self, ip, port):
+		self.buffered_stream = BufferedStream(ip, port)
 	def read_generator(self):
 		self.f = self.buffered_stream
 		return read_packets_generator(self.f, lazy=False)
