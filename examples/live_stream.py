@@ -2,7 +2,7 @@
 from readadara import AdaraLiveStreamReader
 import time
 
-reader = AdaraLiveStreamReader()
+reader = AdaraLiveStreamReader('10.111.30.150', 31415)
 g = reader.read_generator()
 while True:
 	packet = next(g)
