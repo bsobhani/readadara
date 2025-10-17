@@ -539,7 +539,6 @@ def get_all_files(base_path):
 			paths.append(full_path)
 	return paths
 
-
 class AdaraRunReader:
 	def __init__(self, run_number):
 		self.run_number = int(run_number)
@@ -558,6 +557,57 @@ class AdaraRunReader:
 		return self.fr.read_generator()
 	def get_size(self):
 		return self.fr.get_size()
+
+import socket
+import struct
+import time
+
+
+CLIENT_HELLO_TYPE = 0x4006
+#CHUNK_BYTES = 0x8000
+ADARA_HELLO_PACKET = struct.pack('IIIII', 4, CLIENT_HELLO_TYPE<<8, 0 , 0, 0)
+
+
+
+class BufferedStream:
+	def __init__(self):
+		self.position = 0
+		self.first_position = 0
+		self.running_buffer = b''
+		self.sd = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+		self.sd.connect(('10.111.30.150', 31415))
+		self.sd.send(ADARA_HELLO_PACKET)
+		self.max_buffer_size = 10000
+	def shrink_buffer(self):
+		while len(self.running_buffer) > self.max_buffer_size:
+			diff = len(self.running_buffer)-self.max_buffer_size
+			self.running_buffer = self.running_buffer[diff:]
+			self.first_position += diff
+	def read(self, num_bytes):
+		self.shrink_buffer()
+		start_pos = self.get_buffer_position()
+		end_pos = start_pos + num_bytes
+		while end_pos > len(self.running_buffer):
+			self.running_buffer += self.sd.recv(num_bytes)
+		r = self.running_buffer[start_pos:end_pos]
+		self.seek(self.tell() + num_bytes)
+		return r
+	def tell(self):
+		return self.position
+	def get_buffer_position(self):
+		return self.tell() - self.first_position
+	def seek(self, pos):
+		self.position = pos
+	
+
+
+class AdaraLiveStreamReader(AdaraFileReader):
+	def __init__(self):
+		self.buffered_stream = BufferedStream()
+	def read_generator(self):
+		self.f = self.buffered_stream
+		return read_packets_generator(self.f, lazy=False)
+	
 
 def read_packet(f, shared_file):
 	p = f.tell()
