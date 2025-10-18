@@ -174,7 +174,10 @@ def parse_source_section_lazy(f, start, b):
 	for i in range(bank_count):
 		bank_section_b = b[pointer+16:]
 		pb = PacketBank(bank_section_b)
-		bank_section = PacketBankLazy(f, start+pointer+16, len(bank_section_b))
+		if f is None:
+			bank_section = PacketBank(bank_section_b)
+		else:
+			bank_section = PacketBankLazy(f, start+pointer+16, len(bank_section_b))
 		bank_sections.append(bank_section)
 		bss = calc_bank_section_size(bank_section)
 		pointer += bss
@@ -187,25 +190,7 @@ def parse_source_section_lazy(f, start, b):
 	return r
 
 def parse_source_section(b):
-	source_id = int.from_bytes(b[:4], "little")
-	intra_pulse_time = int.from_bytes(b[4:8], "little")
-	tof_offset = int.from_bytes(b[8:12], "little")
-	bank_count = int.from_bytes(b[12:16], "little")
-	bank_sections = []
-	pointer = 0
-	for i in range(bank_count):
-		bank_section_b = b[pointer+16:]
-		bank_section = PacketBank(bank_section_b)
-		bank_sections.append(bank_section)
-		bss = calc_bank_section_size(bank_section)
-		pointer += bss
-	r = {}
-	r["source_id"] = source_id
-	r["intra_pulse_time"] = intra_pulse_time
-	r["tof_offset"] = tof_offset
-	r["bank_count"] = bank_count
-	r["bank_sections"] = bank_sections
-	return r
+	return parse_source_section_lazy(None, None, b)
 	
 def calc_bank_section_size(bank_section):
 	#return 8 + bank_section["event_count"]*8
@@ -514,7 +499,7 @@ ADARA_HELLO_PACKET = struct.pack('IIIII', 4, CLIENT_HELLO_TYPE<<8, 0 , 0, 0)
 
 
 
-class BufferedStream:
+class BufferedSocket:
 	def __init__(self, ip, port):
 		self.position = 0
 		self.first_position = 0
@@ -548,7 +533,7 @@ class BufferedStream:
 
 class AdaraLiveStreamReader(AdaraFileReader):
 	def __init__(self, ip, port):
-		self.buffered_stream = BufferedStream(ip, port)
+		self.buffered_stream = BufferedSocket(ip, port)
 	def read_generator(self):
 		self.f = self.buffered_stream
 		return read_packets_generator(self.f, lazy=False)
