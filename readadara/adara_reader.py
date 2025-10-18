@@ -8,15 +8,7 @@ import threading
 def packet_bytes_to_format_int(packet_bytes):
 	return int.from_bytes(packet_bytes[4:8], "little")
 
-"""
 def bytes_to_events(events_b, num_events):
-	L = struct.unpack("<"+"II"*num_events, events_b)
-	L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
-	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
-	return L
-"""
-def bytes_to_events(events_b, num_events):
-	#L = struct.unpack("<"+"II"*num_events, events_b)
 	#L = struct.unpack("<"+"II"*num_events, events_b)
 	#L = np.frombuffer(events_b, dtype=np.uint32)
 	L = list(struct.iter_unpack("<II", events_b))
@@ -94,43 +86,15 @@ def pixid_in_range(pixid, pixid_start, pixid_end):
 class AdaraPixelMappingTablePacket(AdaraRawPacket):
 	def get_num_banks(self):
 		return int.from_bytes(self.get_packet_b()[16:20], "little")
-	"""
-	def get_base_physical_id(self):
-		return int.from_bytes(self.get_packet_b()[20:24], "little")
-	def get_count(self):
-		two_bytes = int.from_bytes(self.get_packet_b()[24:26], "little")
-		return two_bytes & 0x8000
-	def is_shorthand(self):
-		two_bytes = int.from_bytes(self.get_packet_b()[24:26], "little")
-		return two_bytes & 0x8000 == 0x8000
-	def get_bank_id(self):
-		return int.from_bytes(self.get_packet_b()[26:28], "little")
-	def get_logical_ids(self):
-		return struct.unpack("<"+"i"*self.get_count(), self.get_packet_b()[28:])
-	def get_stopping_physical_id(self):
-		return int.from_bytes(self.get_packet_b()[28:32], "little")
-	def get_base_logical_id(self):
-		return int.from_bytes(self.get_packet_b()[32:36], "little")
-	def get_logical_step(self):
-		return int.from_bytes(self.get_packet_b()[36:38], "little")
-	def get_physical_step(self):
-		return int.from_bytes(self.get_packet_b()[38:40], "little")
-	def get_stopping_logical_id(self):
-		return int.from_bytes(self.get_packet_b()[40:44], "little")
-	"""
 	def get_mapping_data(self):
 		num_banks = self.get_num_banks()
 		payload_length = self.get_payload_length()
 		mapping_data_list = []
-		#for bank in range(num_banks):
 		bytes_read = 4
-		#i = 0
 		while bytes_read < payload_length:
-			#b = self.get_packet_b()[20+i*24:20+i*24+24]
 			b = self.get_packet_b()[16+bytes_read:20+bytes_read+24]
 			mapping_data = parse_mapping_data_shorthand(b)
 			mapping_data_list.append(mapping_data)
-			#i += 1
 			bytes_read += 24
 		return mapping_data_list
 	def get_banks_in_pixel_range(self, pixel_start, pixel_end):
@@ -193,8 +157,6 @@ def parse_bank_section_old(b):
 	bank_id = int.from_bytes(b[:4], "little")
 	event_count = int.from_bytes(b[4:8], "little")
 	L = bytes_to_events(b[8:8+2*4*event_count], event_count)
-	#for e in L:
-	#	e["bank_id"] = bank_id
 	assert len(L) == event_count
 	r = {}
 	r["bank_id"] = bank_id
@@ -210,14 +172,9 @@ def parse_source_section_lazy(f, start, b):
 	bank_sections = []
 	pointer = 0
 	for i in range(bank_count):
-		#bank_section_b = b[16+i*4:16+i*4+4]
 		bank_section_b = b[pointer+16:]
-		#bank_section = parse_bank_section(bank_section_b)
-		#bank_section = PacketBank(bank_section_b)
 		pb = PacketBank(bank_section_b)
 		bank_section = PacketBankLazy(f, start+pointer+16, len(bank_section_b))
-		#print(pb.get_bank_id(), bank_section.get_bank_id())
-		#assert pb.get_bank_id() == bank_section.get_bank_id()
 		bank_sections.append(bank_section)
 		bss = calc_bank_section_size(bank_section)
 		pointer += bss
@@ -237,9 +194,7 @@ def parse_source_section(b):
 	bank_sections = []
 	pointer = 0
 	for i in range(bank_count):
-		#bank_section_b = b[16+i*4:16+i*4+4]
 		bank_section_b = b[pointer+16:]
-		#bank_section = parse_bank_section(bank_section_b)
 		bank_section = PacketBank(bank_section_b)
 		bank_sections.append(bank_section)
 		bss = calc_bank_section_size(bank_section)
@@ -552,12 +507,9 @@ class AdaraRunReader:
 		return self.fr.get_size()
 
 import socket
-import struct
-import time
 
 
 CLIENT_HELLO_TYPE = 0x4006
-#CHUNK_BYTES = 0x8000
 ADARA_HELLO_PACKET = struct.pack('IIIII', 4, CLIENT_HELLO_TYPE<<8, 0 , 0, 0)
 
 
