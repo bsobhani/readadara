@@ -168,13 +168,6 @@ class PacketBank:
 	def get_banked_events(self):
 		event_count = self.get_event_count()
 		return bytes_to_events(self.get_b()[8:8+2*4*event_count], event_count)
-	def get_pixel_histogram(self):
-		event_count = self.get_event_count()
-		events_b = self.get_b()[8:8+2*4*event_count]
-		events = np.frombuffer(events_b, dtype='<u4').reshape(-1, 2)
-		tofs = events[:, 0]
-		pixels = events[:, 1]
-		return np.bincount(pixels)
 	def get_np_events(self):
 		event_count = self.get_event_count()
 		events_b = self.get_b()[8:8+2*4*event_count]
