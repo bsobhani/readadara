@@ -139,8 +139,8 @@ class PacketBank:
 		return events
 	def get_b(self):
 		return self.b
-		
-	
+
+
 class PacketBankLazy(PacketBank):
 	def __init__(self, f, position, size):
 		self.f = f
@@ -407,7 +407,6 @@ class DoubleArchiver:
 		#return search_linear(data, t, method)
 		#assert search_linear(data, t, method).get_timestamp() == search_binary(data, t, method).get_timestamp()
 		return search_binary(data, t, method)
-
 class AdaraFileReader:
 	def __init__(self, filename=None):
 		self.set_filename(filename)
@@ -483,7 +482,7 @@ class AdaraRunReader:
 		paths = self.get_all_files()
 		paths = [p for p in paths if "run-"+str(self.run_number)+".adara" in p]
 		#paths = [p for p in paths if "ds00000001" in p]
-		paths = [p for p in paths if "m00000001" in p]
+		paths = [p for p in paths if "/m00000001" in p]
 		paths = sorted(paths)
 		return paths
 	def read_generator(self):
