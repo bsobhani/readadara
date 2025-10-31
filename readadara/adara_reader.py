@@ -568,12 +568,39 @@ def read_packet(f, shared_file):
 		
 	return AdaraNullPacket(packet_b)
 
+class ManagedFile:
+	file_name_list = []
+	file_dict = {}
+	queue_size = 100
+	def __init__(self, name, rw):
+		self.name = name
+		self.rw = rw
+	def get_file(self):
+		#if self.name not in ManagedFile.file_name_list:
+		if self.name not in ManagedFile.file_dict.keys():
+			ManagedFile.file_name_list.append(self.name)
+			ManagedFile.file_dict[self.name] = open(self.name, self.rw)
+			if len(ManagedFile.file_name_list) > ManagedFile.queue_size:
+				ManagedFile.file_dict[ManagedFile.file_name_list[0]].close()
+				del ManagedFile.file_dict[ManagedFile.file_name_list[0]]
+				ManagedFile.file_name_list = ManagedFile.file_name_list[1:]
+		return ManagedFile.file_dict[self.name]
+	def read(self, n):
+		return self.get_file().read(n)
+	def seek(self, n):
+		return self.get_file().seek(n)
+	def tell(self):
+		return self.get_file().tell()
+
+			
+
 #shared_file = None
 def read_packets_generator(f, lazy=True):
 	#global shared_file
 	#if lazy and shared_file is None:
 	if lazy:
-		shared_file = open(f.name, "rb")
+		#shared_file = open(f.name, "rb")
+		shared_file = ManagedFile(f.name, "rb")
 		#shared_file = f
 	else:
 		shared_file = None
