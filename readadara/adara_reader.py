@@ -506,7 +506,7 @@ class BufferedSocket:
 		self.sd = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		self.sd.connect((ip, port))
 		self.sd.send(ADARA_HELLO_PACKET)
-		self.max_buffer_size = 10000
+		self.max_buffer_size = 100000
 	def shrink_buffer(self):
 		while len(self.running_buffer) > self.max_buffer_size:
 			diff = len(self.running_buffer)-self.max_buffer_size
@@ -536,6 +536,8 @@ class AdaraLiveStreamReader(AdaraFileReader):
 	def read_generator(self):
 		self.f = self.buffered_stream
 		return read_packets_generator(self.f, lazy=False)
+	def get_size(self):
+		return 1
 	
 
 def read_packet(f, shared_file):
