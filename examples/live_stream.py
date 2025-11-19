@@ -1,7 +1,8 @@
 from readadara import AdaraLiveStreamReader
 import time
 
-reader = AdaraLiveStreamReader('10.111.30.150', 31415)
+#reader = AdaraLiveStreamReader('10.111.30.150', 31415)
+reader = AdaraLiveStreamReader('bl10-daq1', 31415)
 g = reader.read_generator()
 for packet in g:
 	print(packet)
