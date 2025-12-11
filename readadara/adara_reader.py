@@ -55,11 +55,15 @@ class AdaraRawPacket:
 		return self.get_packet_b()[16+12:16+13]
 	def get_accelerator_cycle(self):
 		return int.from_bytes(self.get_accelerator_cycle_b(), "little")
+	def get_key_functions(self):
+		return {"format_int": self.get_format_int, "timestamp": self.get_timestamp, "charge": self.get_charge, "events": self.get_events}
 	def to_dict(self):
 		d = {}
-		keys_functions = [("format_int", self.get_format_int), ("timestamp", self.get_timestamp), ("charge", self.get_charge), ("events", self.get_events)]
-		for k,f in keys_functions:
+		#keys_functions = [("format_int", self.get_format_int), ("timestamp", self.get_timestamp), ("charge", self.get_charge), ("events", self.get_events)]
+		keys_functions = self.get_key_functions()
+		for k,f in keys_functions.items():
 			d[k] = f()
+		#return {"format_int": self.get_format_int(), "timestamp": self.get_timestamp(), "charge": self.get_charge(), "events": self.get_events()}
 		return d
 	def get_packet_b(self):
 		return self.packet_b
@@ -264,6 +268,11 @@ class AdaraBankedEventPacketLazy(AdaraBankedEventPacket):
 class AdaraRTDLPacket(AdaraRawPacket):
 	def get_charge_b(self):
 		return self.packet_b[16:16+3]
+	def get_key_functions(self):
+		#return {"format_int": self.get_format_int, "timestamp": self.get_timestamp, "charge": self.get_charge, "events": self.get_events}
+		d = super().get_key_functions()
+		d.pop("events")
+		return d
 
 class AdaraNullPacket(AdaraRawPacket):
 	def get_events(self):
