@@ -16,6 +16,14 @@ def bytes_to_events(events_b, num_events):
 	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
 	return L
 class AdaraRawPacket:
+	def get_packet_bits(self, bits_start, bits_end):
+		bytes_start = bits_start // 8
+		bytes_end = bits_end // 8 + 1
+		packet_bytes = self.get_packet_b()[bytes_start:bytes_end]
+		data = int.from_bytes(packet_bytes, "little") 
+		data = data & ((1 << (1+bits_end)) - 1)
+		data = data >> bytes_start
+		return data
 	def get_payload_length(self):
 		return int.from_bytes(self.get_packet_b()[:4], "little")
 	def get_format_int(self):
@@ -267,11 +275,34 @@ class AdaraBankedEventPacketLazy(AdaraBankedEventPacket):
 	
 class AdaraRTDLPacket(AdaraRawPacket):
 	def get_charge_b(self):
-		return self.packet_b[16:16+3]
+		return self.get_packet_b()[16:16+3]
+	#def get_flavor_b(self):
+	#	return self.get_packet_b()[16+3:16+4]
+	def get_flavor(self):
+		return self.get_packet_bits(19*8, 20*8)
+	def get_cycle(self):
+		return self.get_packet_bits(20*8, 20*8+10)
+	def get_veto_flags(self):
+		return self.get_packet_bits(20*8+10, 20*8+22)
+	def get_tstat(self):
+		return self.get_packet_bits(20*8+22, 20*8+29)
+	def get_bcy(self):
+		return self.get_packet_bits(20*8+30, 20*8+31)
+	def get_bct(self):
+		return self.get_packet_bits(20*8+31, 20*8+32)
+	def get_intra_pulse_time(self):
+		return self.get_packet_bits(24*8, 24*8 + 32)
+	def get_tof_offset(self):
+		return self.get_packet_bits(28*8, 28*8 + 31)
+	def get_ring_period(self):
+		return self.get_packet_bits(32*8, 32*8 + 24)
+		
+
 	def get_key_functions(self):
-		#return {"format_int": self.get_format_int, "timestamp": self.get_timestamp, "charge": self.get_charge, "events": self.get_events}
 		d = super().get_key_functions()
 		d.pop("events")
+		additional_fields = {"flavor": self.get_flavor, "cycle": self.get_cycle, "veto_flags": self.get_veto_flags, "tstat": self.get_tstat, "bcy": self.get_bcy, "bct": self.get_bct, "intra_pulse_time": self.get_intra_pulse_time, "tof_offset": self.get_tof_offset, "ring_period": self.get_ring_period}
+		d.update(additional_fields)
 		return d
 
 class AdaraNullPacket(AdaraRawPacket):
