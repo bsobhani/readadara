@@ -18,9 +18,7 @@ def bytes_to_events(events_b, num_events):
 def select_bits(data, bits_start, bits_end):
 		mask = ((1 << (bits_end-(bits_start//8)*8)) - 1)
 		data = data & mask
-		print("data", data)
 		data = data >> (bits_start%8)
-		print("shifted data", data)
 		return data
 	
 class AdaraRawPacket:
@@ -40,26 +38,11 @@ class AdaraRawPacket:
 		#bytes_end = bits_end // 8
 		packet_bytes = self.get_packet_b()[bytes_start:bytes_end]
 		data = int.from_bytes(packet_bytes, "little") 
-		"""
-		#mask = ((1 << (1+bits_end)) - 1)
-		mask = ((1 << (1+bits_end-bytes_start*8)) - 1)
-		print("data", data, "mask", mask)
-		print(bytes_start, bytes_end, bits_start, bits_end)
-		print("data", data)
-		data = data & mask
-		print("masked data", data)
-		#data = data >> bytes_start
-		data = data >> (bits_start%8)
-		print("bits_start", bits_start)
-		print("returning", data)
-		return data
-		"""
 		return select_bits(data, bits_start, bits_end)
 	def get_payload_length(self):
 		packet_bytes = int.from_bytes(self.get_packet_b()[:4], "little")
-		packet_bits = self.get_packet_bits(0,8*4)
-		print(packet_bits, packet_bytes)
-		assert packet_bytes == packet_bits
+		#packet_bits = self.get_packet_bits(0,8*4)
+		#assert packet_bytes == packet_bits
 		return packet_bytes
 	def get_format_int(self):
 		return int.from_bytes(self.get_packet_b()[4:8], "little")

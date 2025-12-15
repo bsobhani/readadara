@@ -58,12 +58,5 @@ class AdaraRTDLMutablePacket(AdaraRawMutablePacket):
 
 		
 	def assemble_bytes(self):
-		print(len(self.pack_header()))
-		print(len(self.pack_pulse_charge_flavor()))
-		print(len(self.pack_cycle_veto_tstat()))
-		print(len(self.pack_intra_pulse_time()))
-		print(len(self.pack_tof_offset_cor()))
-		print(len(self.pack_ring_period()))
-		print(len(self.pack_frames()))
 		return self.pack_header() + self.pack_pulse_charge_flavor() + self.pack_cycle_veto_tstat() + self.pack_intra_pulse_time() + self.pack_tof_offset_cor() + self.pack_ring_period() + self.pack_frames()
 	
