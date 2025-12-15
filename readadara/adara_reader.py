@@ -15,17 +15,52 @@ def bytes_to_events(events_b, num_events):
 	#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
 	return L
+def select_bits(data, bits_start, bits_end):
+		mask = ((1 << (bits_end-(bits_start//8)*8)) - 1)
+		data = data & mask
+		print("data", data)
+		data = data >> (bits_start%8)
+		print("shifted data", data)
+		return data
+	
 class AdaraRawPacket:
+	def test_packet_bits(self):
+		d = 34
+		assert select_bits(d, 0, 8) == d
+		print(select_bits(d, 0, 1))
+		assert select_bits(d, 1, 2) == 1
+		for i in range(8):
+			print("test bit", i, select_bits(d, i, i+1))
+
+
 	def get_packet_bits(self, bits_start, bits_end):
 		bytes_start = bits_start // 8
 		bytes_end = bits_end // 8 + 1
+		#bytes_end = (bits_end - 1) // 8 + 1
+		#bytes_end = bits_end // 8
 		packet_bytes = self.get_packet_b()[bytes_start:bytes_end]
 		data = int.from_bytes(packet_bytes, "little") 
-		data = data & ((1 << (1+bits_end)) - 1)
-		data = data >> bytes_start
+		"""
+		#mask = ((1 << (1+bits_end)) - 1)
+		mask = ((1 << (1+bits_end-bytes_start*8)) - 1)
+		print("data", data, "mask", mask)
+		print(bytes_start, bytes_end, bits_start, bits_end)
+		print("data", data)
+		data = data & mask
+		print("masked data", data)
+		#data = data >> bytes_start
+		data = data >> (bits_start%8)
+		print("bits_start", bits_start)
+		print("returning", data)
 		return data
+		"""
+		return select_bits(data, bits_start, bits_end)
 	def get_payload_length(self):
-		return int.from_bytes(self.get_packet_b()[:4], "little")
+		packet_bytes = int.from_bytes(self.get_packet_b()[:4], "little")
+		packet_bits = self.get_packet_bits(0,8*4)
+		print(packet_bits, packet_bytes)
+		assert packet_bytes == packet_bits
+		return packet_bytes
 	def get_format_int(self):
 		return int.from_bytes(self.get_packet_b()[4:8], "little")
 	def get_timestamp_s(self):
@@ -64,7 +99,7 @@ class AdaraRawPacket:
 	def get_accelerator_cycle(self):
 		return int.from_bytes(self.get_accelerator_cycle_b(), "little")
 	def get_key_functions(self):
-		return {"format_int": self.get_format_int, "timestamp": self.get_timestamp, "charge": self.get_charge, "events": self.get_events}
+		return {"format_int": self.get_format_int, "timestamp_s": self.get_timestamp_s, "timestamp_ns": self.get_timestamp_ns, "charge": self.get_charge, "events": self.get_events, "payload_length": self.get_payload_length}
 	def to_dict(self):
 		d = {}
 		#keys_functions = [("format_int", self.get_format_int), ("timestamp", self.get_timestamp), ("charge", self.get_charge), ("events", self.get_events)]
@@ -285,23 +320,33 @@ class AdaraRTDLPacket(AdaraRawPacket):
 	def get_veto_flags(self):
 		return self.get_packet_bits(20*8+10, 20*8+22)
 	def get_tstat(self):
-		return self.get_packet_bits(20*8+22, 20*8+29)
+		return self.get_packet_bits(20*8+22, 20*8+30)
 	def get_bcy(self):
 		return self.get_packet_bits(20*8+30, 20*8+31)
-	def get_bct(self):
+	def get_bvt(self):
 		return self.get_packet_bits(20*8+31, 20*8+32)
 	def get_intra_pulse_time(self):
 		return self.get_packet_bits(24*8, 24*8 + 32)
 	def get_tof_offset(self):
 		return self.get_packet_bits(28*8, 28*8 + 31)
+	def get_cor(self):
+		return self.get_packet_bits(28*8 + 31, 28*8 + 32)
 	def get_ring_period(self):
 		return self.get_packet_bits(32*8, 32*8 + 24)
+	def get_frames(self):
+		num_frames = 25
+		L = []
+		for i in range(num_frames):
+			frame_data = self.get_packet_bits(36*8 + i*8*4, 36*8 + i*8*4 + 24)
+			fna = self.get_packet_bits(36*8 + i*8*4 + 24, 36*8 + i*8*4 + 32)
+			L.append({"frame_data": frame_data, "fna": fna})
+		return L
 		
 
 	def get_key_functions(self):
 		d = super().get_key_functions()
 		d.pop("events")
-		additional_fields = {"flavor": self.get_flavor, "cycle": self.get_cycle, "veto_flags": self.get_veto_flags, "tstat": self.get_tstat, "bcy": self.get_bcy, "bct": self.get_bct, "intra_pulse_time": self.get_intra_pulse_time, "tof_offset": self.get_tof_offset, "ring_period": self.get_ring_period}
+		additional_fields = {"flavor": self.get_flavor, "cycle": self.get_cycle, "veto_flags": self.get_veto_flags, "tstat": self.get_tstat, "bcy": self.get_bcy, "bvt": self.get_bvt, "intra_pulse_time": self.get_intra_pulse_time, "tof_offset": self.get_tof_offset, "ring_period": self.get_ring_period, "frames": self.get_frames, "cor": self.get_cor}
 		d.update(additional_fields)
 		return d
 
