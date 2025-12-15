@@ -617,13 +617,13 @@ def read_packet(f, shared_file):
 	if not packet_b:
 		return None
 	format_int = packet_bytes_to_format_int(packet_b)
-	if format_int == 768:
+	if format_int == 0x300:
 		return AdaraEventPacket(packet_b)
-	if format_int == 256:
+	if format_int == 0x100:
 		return AdaraRTDLPacket(packet_b)
 	if format_int == 0:
 		return AdaraRawPacket(packet_b)
-	if format_int == 4194305:
+	if format_int == 0x400001:
 		if shared_file is not None:
 			return AdaraBankedEventPacketLazy(shared_file, p)
 		return AdaraBankedEventPacket(packet_b)
