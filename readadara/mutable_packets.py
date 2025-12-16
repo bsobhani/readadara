@@ -98,6 +98,29 @@ class AdaraBeamlineInfoMutablePacket(AdaraRawMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_long_short_id_target() + self.pack_beamline_data()
 
+
+class AdaraPixelMappingTableMutablePacket(AdaraRawMutablePacket):
+	def pack_num_banks(self):
+		return struct.pack(int_fmt, self.data["num_banks"])
+	def pack_mapping_data(self):
+		mapping_data = self.data["mapping_data"]
+		mapping_bytes = b''
+		for mapping_entry in mapping_data:
+			mapping_bytes += struct.pack(int_fmt, mapping_entry["base_physical_id"])
+			count = mapping_entry["count"]
+			is_shorthand = 1 if mapping_entry["is_shorthand"] else 0
+			bank_id = mapping_entry["bank_id"]
+			mapping_bytes += struct.pack(int_fmt, count | (is_shorthand << 15) | (bank_id << 16))
+			if mapping_entry["is_shorthand"]:
+				mapping_bytes += struct.pack(int_fmt, mapping_entry["stopping_physical_id"])
+				mapping_bytes += struct.pack(int_fmt, mapping_entry["base_logical_id"])
+				mapping_bytes += struct.pack(int_fmt, mapping_entry["logical_step"] | (mapping_entry["physical_step"] << 16))
+				mapping_bytes += struct.pack(int_fmt, mapping_entry["stopping_logical_id"])
+		return mapping_bytes
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_num_banks() + self.pack_mapping_data()
+		
+
 class AdaraRunInfoMutablePacket(AdaraRawMutablePacket):
 	def pack_xml_length(self):
 		d = self.data["xml_length"]

@@ -166,7 +166,7 @@ def parse_mapping_data_shorthand(b):
 	d = {}
 	d["base_physical_id"] = int.from_bytes(b[0:4], "little")
 	two_bytes = int.from_bytes(b[4:6], "little")
-	d["count"] = two_bytes & 0x8000
+	d["count"] = two_bytes & 0x7FFF
 	d["is_shorthand"] = two_bytes & 0x8000 == 0x8000
 	d["bank_id"] = int.from_bytes(b[6:8], "little")
 	d["stopping_physical_id"] = int.from_bytes(b[8:12], "little")
@@ -181,7 +181,7 @@ def pixid_in_range(pixid, pixid_start, pixid_end):
 		return True
 	return False
 
-class AdaraPixelMappingTablePacket(AdaraRawPacket):
+class AdaraPixelMappingTablePacket(AdaraNullPacket):
 	def get_num_banks(self):
 		return int.from_bytes(self.get_packet_b()[16:20], "little")
 	def get_mapping_data(self):
@@ -210,8 +210,15 @@ class AdaraPixelMappingTablePacket(AdaraRawPacket):
 					print("pm_base pm_stop pixel_start pixel_end", entry["base_logical_id"], entry["stopping_logical_id"], pixel_start, pixel_end)
 					bank_ids.add(entry["bank_id"])
 		return bank_ids
-	def get_events(self):
-		return []
+	#def get_events(self):
+	#	return []
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"num_banks": self.get_num_banks, "mapping_data": self.get_mapping_data}
+		d.update(additional_fields)
+		return d
+
+
 
 		
 		
