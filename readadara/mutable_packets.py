@@ -89,6 +89,25 @@ class AdaraRunStatusMutablePacket(AdaraRawMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_run_number() + self.pack_run_start() + self.pack_file_number_status() + self.pack_pause_file_number_paused() + self.pack_addendum_file_number_addendum()
 
+class AdaraBeamlineInfoMutablePacket(AdaraRawMutablePacket):
+	def pack_long_short_id_target(self):
+		d = self.data["long_length"] | (self.data["short_length"]<<8) | (self.data["id_length"]<<16) | (self.data["target_station_num"]<<24)
+		return struct.pack(int_fmt, d)
+	def pack_beamline_data(self):
+		return self.data["beamline_data"]
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_long_short_id_target() + self.pack_beamline_data()
+
+class AdaraRunInfoMutablePacket(AdaraRawMutablePacket):
+	def pack_xml_length(self):
+		d = self.data["xml_length"]
+		return struct.pack(int_fmt, d)
+	def pack_xml_run_info(self):
+		return self.data["xml_run_info"]
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_xml_length() + self.pack_xml_run_info()
+		
+
 class AdaraDeviceDescriptorMutablePacket(AdaraRawMutablePacket):
 	def pack_device_id(self):
 		return struct.pack(int_fmt, self.data["device_id"])

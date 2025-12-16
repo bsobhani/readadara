@@ -100,6 +100,7 @@ class AdaraNullPacket(AdaraRawPacket):
 	def get_key_functions(self):
 		d = super().get_key_functions()
 		d.pop("events")
+		d.pop("charge")
 		return d
 
 
@@ -138,6 +139,24 @@ class AdaraRunStatusPacket(AdaraNullPacket):
 	def get_key_functions(self):
 		d = super().get_key_functions()
 		additional_fields = {"run_number": self.get_run_number, "run_start": self.get_run_start, "file_number": self.get_file_number, "status": self.get_status, "pause_file_number": self.get_pause_file_number, "paused": self.get_paused, "addendum_file_number": self.get_addendum_file_number, "addendum": self.get_addendum}
+		d.update(additional_fields)
+		return d
+
+
+class AdaraBeamlineInfoPacket(AdaraNullPacket):
+	def get_long_length(self):
+		return self.get_packet_bits(16*8, 16*8+8)
+	def get_short_length(self):
+		return self.get_packet_bits(16*8+8, 16*8+16)
+	def get_id_length(self):
+		return self.get_packet_bits(16*8+16, 16*8+24)
+	def get_target_station_num(self):
+		return self.get_packet_bits(16*8+24, 16*8+32)
+	def get_beamline_data(self):
+		return self.get_packet_b()[20:]
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"long_length": self.get_long_length, "short_length": self.get_short_length, "id_length": self.get_id_length, "target_station_num": self.get_target_station_num, "beamline_data": self.get_beamline_data}
 		d.update(additional_fields)
 		return d
 
@@ -433,6 +452,17 @@ class AdaraIntPacket(AdaraDoublePacket):
 		#return struct.unpack("<I", self.packet_b[28:32])
 		return int.from_bytes(self.packet_b[28:32], "little")
 	
+class AdaraRunInfoPacket(AdaraNullPacket):
+	def get_xml_length(self):
+		return int.from_bytes(self.get_packet_b()[16:20], "little")
+	def get_xml_run_info(self):
+		return self.get_packet_b()[20:]
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"xml_length": self.get_xml_length, "xml_run_info": self.get_xml_run_info}
+		d.update(additional_fields)
+		return d
+
 
 class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
 	def get_descriptor_length(self):
@@ -716,8 +746,12 @@ def read_packet(f, shared_file):
 		return AdaraRawPacket(packet_b)
 	if format_int == 0x400301:
 		return AdaraRunStatusPacket(packet_b)
+	if format_int == 0x400400:
+		return AdaraRunInfoPacket(packet_b)
 	if format_int == 0x400800:
 		return AdaraSyncPacket(packet_b)
+	if format_int == 0x400B01:
+		return AdaraBeamlineInfoPacket(packet_b)
 	if format_int == 0x400001:
 		if shared_file is not None:
 			return AdaraBankedEventPacketLazy(shared_file, p)
