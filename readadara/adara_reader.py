@@ -94,7 +94,16 @@ class AdaraRawPacket:
 	def get_packet_b(self):
 		return self.packet_b
 
-class AdaraSyncPacket(AdaraRawPacket):
+class AdaraNullPacket(AdaraRawPacket):
+	def get_events(self):
+		return []
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		d.pop("events")
+		return d
+
+
+class AdaraSyncPacket(AdaraNullPacket):
 	def get_signature(self):
 		return self.get_packet_b()[16:16+16]
 	def get_file_offset(self):
@@ -105,11 +114,35 @@ class AdaraSyncPacket(AdaraRawPacket):
 		return self.get_packet_b()[44:]
 	def get_key_functions(self):
 		d = super().get_key_functions()
-		d.pop("events")
 		additional_fields = {"signature": self.get_signature, "file_offset": self.get_file_offset, "comment_length": self.get_comment_length, "comment": self.get_comment}
 		d.update(additional_fields)
 		return d
 
+class AdaraRunStatusPacket(AdaraNullPacket):
+	def get_run_number(self):
+		return int.from_bytes(self.get_packet_b()[16:20], "little")
+	def get_run_start(self):
+		return int.from_bytes(self.get_packet_b()[20:24], "little")
+	def get_file_number(self):
+		return self.get_packet_bits(24*8, 24*8+24)
+	def get_status(self):
+		return self.get_packet_bits(24*8+24, 24*8+32)
+	def get_pause_file_number(self):
+		return self.get_packet_bits(28*8, 28*8+24)
+	def get_paused(self):
+		return self.get_packet_bits(28*8+24, 28*8+32)
+	def get_addendum_file_number(self):
+		return self.get_packet_bits(32*8, 32*8+24)
+	def get_addendum(self):
+		return self.get_packet_bits(32*8+24, 32*8+32)
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"run_number": self.get_run_number, "run_start": self.get_run_start, "file_number": self.get_file_number, "status": self.get_status, "pause_file_number": self.get_pause_file_number, "paused": self.get_paused, "addendum_file_number": self.get_addendum_file_number, "addendum": self.get_addendum}
+		d.update(additional_fields)
+		return d
+
+
+	
 def parse_mapping_data_shorthand(b):
 	d = {}
 	d["base_physical_id"] = int.from_bytes(b[0:4], "little")
@@ -375,10 +408,6 @@ class AdaraRTDLPacket(AdaraRawPacket):
 		additional_fields = {"flavor": self.get_flavor, "cycle": self.get_cycle, "veto_flags": self.get_veto_flags, "tstat": self.get_tstat, "bcy": self.get_bcy, "bvt": self.get_bvt, "intra_pulse_time": self.get_intra_pulse_time, "tof_offset": self.get_tof_offset, "ring_period": self.get_ring_period, "frames": self.get_frames, "cor": self.get_cor}
 		d.update(additional_fields)
 		return d
-
-class AdaraNullPacket(AdaraRawPacket):
-	def get_events(self):
-		return []
 
 class AdaraDoublePacket(AdaraRawPacket):
 	def get_device_id(self):
@@ -666,6 +695,8 @@ def read_packet(f, shared_file):
 		return AdaraRTDLPacket(packet_b)
 	if format_int == 0:
 		return AdaraRawPacket(packet_b)
+	if format_int == 0x400301:
+		return AdaraRunStatusPacket(packet_b)
 	if format_int == 0x400800:
 		return AdaraSyncPacket(packet_b)
 	if format_int == 0x400001:

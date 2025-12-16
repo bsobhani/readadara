@@ -71,6 +71,22 @@ class AdaraSyncMutablePacket(AdaraRawMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_signature() + self.pack_file_offset() + self.pack_comment_length() + self.pack_comment()
 
+class AdaraRunStatusMutablePacket(AdaraRawMutablePacket):
+	def pack_run_number(self):
+		return struct.pack(int_fmt, self.data["run_number"])
+	def pack_run_start(self):
+		return struct.pack(int_fmt, self.data["run_start"])
+	def pack_file_number_status(self):
+		d = self.data["file_number"] | (self.data["status"]<<24)
+		return struct.pack(int_fmt, d)
+	def pack_pause_file_number_paused(self):
+		d = self.data["pause_file_number"] | (self.data["paused"]<<24)
+		return struct.pack(int_fmt, d)
+	def pack_addendum_file_number_addendum(self):
+		d = self.data["addendum_file_number"] | (self.data["addendum"]<<24)
+		return struct.pack(int_fmt, d)
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_run_number() + self.pack_run_start() + self.pack_file_number_status() + self.pack_pause_file_number_paused() + self.pack_addendum_file_number_addendum()
 
 class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 	def pack_pulse_charge(self):
