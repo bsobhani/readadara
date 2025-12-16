@@ -169,6 +169,9 @@ class PacketBank:
 		return events
 	def get_b(self):
 		return self.b
+	def to_dict(self):
+		return {"bank_id": self.get_bank_id(), "event_count": self.get_event_count(), "banked_events": self.get_banked_events()}
+		
 
 
 class PacketBankLazy(PacketBank):
@@ -215,6 +218,7 @@ def parse_source_section_lazy(f, start, b):
 	r["source_id"] = source_id
 	r["intra_pulse_time"] = intra_pulse_time
 	r["tof_offset"] = tof_offset
+	r["cor"] = 0
 	r["bank_count"] = bank_count
 	r["bank_sections"] = bank_sections
 	return r
@@ -242,6 +246,13 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 			source_section_size = calc_source_section_size(source_section)
 			pointer += source_section_size
 		return source_sections
+	def get_source_sections_dict(self):
+		source_sections = self.get_source_sections()
+		for i in range(len(source_sections)):
+			e = source_sections[i]
+			for j in range(len(e["bank_sections"])):
+				source_sections[i]["bank_sections"][j] = source_sections[i]["bank_sections"][j].to_dict()
+		return source_sections
 	def get_banks(self):
 		banks = []
 		source_sections = self.get_source_sections()
@@ -264,6 +275,22 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 	
 	def get_accelerator_cycle_b(self):
 		return self.get_packet_b()[16+8:16+12]
+	def get_charge(self):
+		return self.get_packet_bits(16*8, 20*8)
+	def get_energy(self):
+		return self.get_packet_bits(20*8, 24*8)
+	def get_flags(self):
+		return self.get_packet_bits(28*8, 28*8+20)
+	def get_veto_flags(self):
+		return self.get_packet_bits(28*8+20, 28*8+32)
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		d.pop("events")
+		additional_fields = {"charge": self.get_charge, "energy": self.get_energy, "cycle": self.get_accelerator_cycle, "flags": self.get_flags, "veto_flags": self.get_veto_flags, "source_sections": self.get_source_sections_dict}
+		d.update(additional_fields)
+		return d
+
+
 	
 f_lock = threading.Lock()		
 class AdaraBankedEventPacketLazy(AdaraBankedEventPacket):

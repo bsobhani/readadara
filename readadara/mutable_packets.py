@@ -55,8 +55,49 @@ class AdaraRTDLMutablePacket(AdaraRawMutablePacket):
 			d = frame_data | (fna << 24)
 			frames_bytes += struct.pack(int_fmt, d)
 		return frames_bytes
-
-		
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_pulse_charge_flavor() + self.pack_cycle_veto_tstat() + self.pack_intra_pulse_time() + self.pack_tof_offset_cor() + self.pack_ring_period() + self.pack_frames()
-	
+
+class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
+	def pack_pulse_charge(self):
+		pulse_charge = self.data["charge"]
+		return struct.pack(int_fmt, pulse_charge)
+	def pack_pulse_energy(self):
+		pulse_energy = self.data["energy"]
+		return struct.pack(int_fmt, pulse_energy)
+	def pack_cycle(self):
+		cycle = self.data["cycle"]
+		return struct.pack(int_fmt, cycle)
+	def pack_flags_veto_flags(self):
+		flags = self.data["flags"]
+		veto_flags = self.data["veto_flags"]
+		d = flags | (veto_flags << 20)
+		return struct.pack(int_fmt, d)
+	def pack_source_sections(self):
+		print(self.data)
+		source_sections = self.data["source_sections"]
+		source_sections_b = b''
+		for source_section in source_sections:
+			source_id = source_section["source_id"]
+			intra_pulse_time = source_section["intra_pulse_time"]
+			tof_offset = source_section["tof_offset"]
+			cor = source_section["cor"]
+			bank_count = source_section["bank_count"]
+			source_header = struct.pack(int_fmt, source_id) + struct.pack(int_fmt, intra_pulse_time) + struct.pack(int_fmt, tof_offset | (cor<<31)) + struct.pack(int_fmt, bank_count)
+			bank_sections = source_section["bank_sections"]
+			bank_sections_b = b''
+			for bank_section in bank_sections:
+				bank_id = bank_section["bank_id"]
+				event_count = bank_section["event_count"]
+				banked_events = bank_section["banked_events"]
+				banked_events_b = b''
+				for event in banked_events:
+					event_b = struct.pack(int_fmt, event[0]) + struct.pack(int_fmt, event[1])
+					banked_events_b += event_b
+				bank_sections_b += struct.pack(int_fmt, bank_id) + struct.pack(int_fmt, event_count) + banked_events_b
+			source_sections_b += source_header + bank_sections_b
+		return source_sections_b
+
+
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_pulse_charge() + self.pack_pulse_energy() + self.pack_cycle() + self.pack_flags_veto_flags() + self.pack_source_sections()
