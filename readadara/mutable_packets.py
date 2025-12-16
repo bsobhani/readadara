@@ -1,5 +1,6 @@
 import struct
 int_fmt = "<i"
+uint64_fmt = "<Q"
 class AdaraRawMutablePacket:
 	def __init__(self, data_):
 		self.data = data_
@@ -58,6 +59,19 @@ class AdaraRTDLMutablePacket(AdaraRawMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_pulse_charge_flavor() + self.pack_cycle_veto_tstat() + self.pack_intra_pulse_time() + self.pack_tof_offset_cor() + self.pack_ring_period() + self.pack_frames()
 
+class AdaraSyncMutablePacket(AdaraRawMutablePacket):
+	def pack_signature(self):
+		return self.data["signature"]
+	def pack_file_offset(self):
+		return struct.pack(uint64_fmt, self.data["file_offset"])
+	def pack_comment_length(self):
+		return struct.pack(int_fmt, self.data["comment_length"])
+	def pack_comment(self):
+		return self.data["comment"]
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_signature() + self.pack_file_offset() + self.pack_comment_length() + self.pack_comment()
+
+
 class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 	def pack_pulse_charge(self):
 		pulse_charge = self.data["charge"]
@@ -74,7 +88,6 @@ class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 		d = flags | (veto_flags << 20)
 		return struct.pack(int_fmt, d)
 	def pack_source_sections(self):
-		print(self.data)
 		source_sections = self.data["source_sections"]
 		source_sections_b = b''
 		for source_section in source_sections:

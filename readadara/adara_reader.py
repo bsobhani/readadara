@@ -94,6 +94,22 @@ class AdaraRawPacket:
 	def get_packet_b(self):
 		return self.packet_b
 
+class AdaraSyncPacket(AdaraRawPacket):
+	def get_signature(self):
+		return self.get_packet_b()[16:16+16]
+	def get_file_offset(self):
+		return int.from_bytes(self.get_packet_b()[32:40], "little")
+	def get_comment_length(self):
+		return int.from_bytes(self.get_packet_b()[40:44], "little")
+	def get_comment(self):
+		return self.get_packet_b()[44:]
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		d.pop("events")
+		additional_fields = {"signature": self.get_signature, "file_offset": self.get_file_offset, "comment_length": self.get_comment_length, "comment": self.get_comment}
+		d.update(additional_fields)
+		return d
+
 def parse_mapping_data_shorthand(b):
 	d = {}
 	d["base_physical_id"] = int.from_bytes(b[0:4], "little")
@@ -650,6 +666,8 @@ def read_packet(f, shared_file):
 		return AdaraRTDLPacket(packet_b)
 	if format_int == 0:
 		return AdaraRawPacket(packet_b)
+	if format_int == 0x400800:
+		return AdaraSyncPacket(packet_b)
 	if format_int == 0x400001:
 		if shared_file is not None:
 			return AdaraBankedEventPacketLazy(shared_file, p)
