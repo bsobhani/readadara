@@ -409,7 +409,7 @@ class AdaraRTDLPacket(AdaraRawPacket):
 		d.update(additional_fields)
 		return d
 
-class AdaraDoublePacket(AdaraRawPacket):
+class AdaraDoublePacket(AdaraNullPacket):
 	def get_device_id(self):
 		return int.from_bytes(self.packet_b[16:20], "little")
 	def get_variable_id(self):
@@ -419,11 +419,19 @@ class AdaraDoublePacket(AdaraRawPacket):
 	def get_status(self):
 		return int.from_bytes(self.packet_b[26:28], "little")
 	def get_value(self):
-		return struct.unpack("<d", self.packet_b[28:36])
+		return struct.unpack("<d", self.packet_b[28:36])[0]
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"device_id": self.get_device_id, "variable_id": self.get_variable_id, "severity": self.get_severity, "status": self.get_status, "value": self.get_value}
+		d.update(additional_fields)
+		return d
+
+
 
 class AdaraIntPacket(AdaraDoublePacket):
 	def get_value(self):
-		return struct.unpack("<i", self.packet_b[28:32])
+		#return struct.unpack("<I", self.packet_b[28:32])
+		return int.from_bytes(self.packet_b[28:32], "little")
 	
 
 class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
@@ -455,6 +463,17 @@ class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
 		return L
 	def get_events(self):
 		return []
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		d.pop("variable_id")
+		d.pop("severity")
+		d.pop("status")
+		d.pop("value")
+		additional_fields = {"descriptor_length": self.get_descriptor_length, "xml": self.get_xml}
+		d.update(additional_fields)
+		return d
+
+
 
 class Descriptors:
 	def __init__(self):

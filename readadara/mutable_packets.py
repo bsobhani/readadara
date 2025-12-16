@@ -1,5 +1,6 @@
 import struct
-int_fmt = "<i"
+#int_fmt = "<i"
+int_fmt = "<I"
 uint64_fmt = "<Q"
 class AdaraRawMutablePacket:
 	def __init__(self, data_):
@@ -88,6 +89,33 @@ class AdaraRunStatusMutablePacket(AdaraRawMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_run_number() + self.pack_run_start() + self.pack_file_number_status() + self.pack_pause_file_number_paused() + self.pack_addendum_file_number_addendum()
 
+class AdaraDeviceDescriptorMutablePacket(AdaraRawMutablePacket):
+	def pack_device_id(self):
+		return struct.pack(int_fmt, self.data["device_id"])
+	def pack_descriptor_length(self):
+		return struct.pack(int_fmt, self.data["descriptor_length"])
+	def pack_xml(self):
+		xml_data = self.data["xml"].encode('utf-8')
+		return xml_data + b'\x00'*((4-len(xml_data)%4)%4)
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_device_id() + self.pack_descriptor_length() + self.pack_xml()
+
+class AdaraDoubleMutablePacket(AdaraDeviceDescriptorMutablePacket):
+	def pack_variable_id(self):
+		return struct.pack(int_fmt, self.data["variable_id"])
+	def pack_severity_status(self):
+		d = self.data["severity"] | (self.data["status"] << 16)
+		return struct.pack(int_fmt, d)
+	def pack_value(self):
+		return struct.pack("<d", self.data["value"])
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_device_id() + self.pack_variable_id() + self.pack_severity_status() + self.pack_value()
+		
+class AdaraIntMutablePacket(AdaraDoubleMutablePacket):
+	def pack_value(self):
+		return struct.pack(int_fmt, self.data["value"])
+		
+		
 class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 	def pack_pulse_charge(self):
 		pulse_charge = self.data["charge"]
