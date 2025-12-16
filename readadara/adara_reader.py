@@ -463,6 +463,16 @@ class AdaraRunInfoPacket(AdaraNullPacket):
 		d.update(additional_fields)
 		return d
 
+class AdaraGeometryPacket(AdaraRunInfoPacket):
+	def get_xml_geometry_info(self):
+		return self.get_xml_run_info()
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		d.pop("xml_run_info")
+		additional_fields = {"xml_geometry_info": self.get_xml_geometry_info}
+		d.update(additional_fields)
+		return d
+
 
 class AdaraDeviceDescriptorPacket(AdaraDoublePacket):
 	def get_descriptor_length(self):
@@ -748,6 +758,8 @@ def read_packet(f, shared_file):
 		return AdaraRunStatusPacket(packet_b)
 	if format_int == 0x400400:
 		return AdaraRunInfoPacket(packet_b)
+	if format_int == 0x400A00:
+		return AdaraGeometryPacket(packet_b)
 	if format_int == 0x400800:
 		return AdaraSyncPacket(packet_b)
 	if format_int == 0x400B01:

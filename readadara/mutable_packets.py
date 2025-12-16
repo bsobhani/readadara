@@ -106,7 +106,12 @@ class AdaraRunInfoMutablePacket(AdaraRawMutablePacket):
 		return self.data["xml_run_info"]
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_xml_length() + self.pack_xml_run_info()
-		
+
+class AdaraGeometryMutablePacket(AdaraRunInfoMutablePacket):
+	def pack_xml_geometry_info(self):
+		return self.data["xml_geometry_info"]
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_xml_length() + self.pack_xml_geometry_info()
 
 class AdaraDeviceDescriptorMutablePacket(AdaraRawMutablePacket):
 	def pack_device_id(self):
