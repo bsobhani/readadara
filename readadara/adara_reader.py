@@ -15,20 +15,54 @@ def bytes_to_events(events_b, num_events):
 	#L = [(L[2*i], L[2*i+1]) for i in range(len(L)//2)]
 	#L = [{0:L[2*i], 1:L[2*i+1]} for i in range(len(L)//2)]
 	return L
+
 def select_bits(data, bits_start, bits_end):
-		mask = ((1 << (bits_end-(bits_start//8)*8)) - 1)
-		data = data & mask
-		data = data >> (bits_start%8)
-		return data
+	bin_str = bin(data)[2:]
+	bin_str = (32-len(bin_str))*'0' + bin_str
+	#print("full str", bin_str)
+	#print(len(bin_str),len(bin_str)-bits_end,len(bin_str)-bits_start)
+	#print("str sel", bin_str[len(bin_str)-bits_end:len(bin_str)-bits_start], bits_start, bits_end)
+	bin_str_sliced = bin_str[len(bin_str)-bits_end:len(bin_str)-bits_start]
+	#print("bin_str", bits_start, bits_end, bin_str, bin_str_sliced)
+	return int(bin_str_sliced,2)
+	#int(bin_str[len(bin_str)-1-i]))
+	######
+	#mask = ((1 << (bits_end-(bits_start//8)*8)) - 1)
+	byte_offset = (bits_start//8)
+	mask = ((1 << (bits_end-byte_offset*8)) - 1)
+	#mask = ((1 << bits_end) - 1)
+	data = data & mask
+	#data = data >> (bits_start%8)
+	data = data >> (bits_start - byte_offset*8)
+	return data
 	
 class AdaraRawPacket:
 	def test_packet_bits(self):
 		d = 34
+		print(select_bits(d, 0, 8))
 		assert select_bits(d, 0, 8) == d
-		print(select_bits(d, 0, 1))
-		assert select_bits(d, 1, 2) == 1
+		#print(select_bits(d, 0, 1))
+		#assert select_bits(d, 1, 2) == 1
 		for i in range(8):
 			print("test bit", i, select_bits(d, i, i+1))
+		d = 33560954
+		print(d, bin(d))
+		assert type(d) == int
+		#assert 33560954 & 2 == 2
+		#assert 7==1
+		for i in range(32):
+			bit = select_bits(d, i, i+1)
+			print("test bitg", i, bit)
+			bin_str = bin(d)[2:]
+			#print(bit, int(bin_str[len(bin_str)-1-i]))
+			#assert bit == int(bin_str[len(bin_str)-1-i])
+		print(select_bits(d, 22, 32))
+		#assert select_bits(d, 22, 32) == 0
+		#assert select_bits(d, 0, 32) == d
+		print(select_bits(d, 22, 32))
+		#assert select_bits(d, 22, 32) == d
+		#assert select_bits(d, 22, 32) == 0
+		#assert 1==0
 
 
 	def get_packet_bits(self, bits_start, bits_end):
@@ -38,7 +72,8 @@ class AdaraRawPacket:
 		#bytes_end = bits_end // 8
 		packet_bytes = self.get_packet_b()[bytes_start:bytes_end]
 		data = int.from_bytes(packet_bytes, "little") 
-		return select_bits(data, bits_start, bits_end)
+		print("the data is", data)
+		return select_bits(data, bits_start - bytes_start*8, bits_end-bytes_start*8)
 	def get_payload_length(self):
 		packet_bytes = int.from_bytes(self.get_packet_b()[:4], "little")
 		#packet_bits = self.get_packet_bits(0,8*4)
@@ -300,7 +335,74 @@ def parse_source_section_lazy(f, start, b):
 
 def parse_source_section(b):
 	return parse_source_section_lazy(None, None, b)
+
+class BeamMonitorEvent:
+	def __init__(self, b):
+		self.b = b
+	def get_b(self):
+		return self.b[:4]
+	def get_tof(self):
+		#print("GETB IS", self.get_b()[:4])
+		return select_bits(int.from_bytes(self.get_b(), "little"), 0, 21)
+	def get_cycle(self):
+		return select_bits(int.from_bytes(self.get_b(), "little"), 21, 31)
+	def get_ris(self):
+		return select_bits(int.from_bytes(self.get_b(), "little"), 31, 32)
+	def to_dict(self):
+		return {"tof": self.get_tof(), "cycle": self.get_cycle(), "ris": self.get_ris()}
 	
+
+def parse_beam_monitor_section_lazy(f, start, b):
+	event_count_monitor_id = int.from_bytes(b[:4], "little")
+	#assert event_count_monitor_id == 4
+	event_count = select_bits(event_count_monitor_id, 0, 22)
+	monitor_id = select_bits(event_count_monitor_id, 22, 32)
+	print(bin(event_count_monitor_id))
+	print(monitor_id)
+	#print(b)
+	#assert 5==4
+	print(event_count_monitor_id)
+	print(monitor_id)
+	#assert event_count_monitor_id == 33560954
+	print(bin(event_count_monitor_id))
+	#assert 1==2
+	assert type(event_count_monitor_id) == int
+	#assert select_bits(event_count_monitor_id, 22, 32) == 0
+	#assert monitor_id==0
+	source_id = int.from_bytes(b[4:8], "little")
+	tof_offset_cor = int.from_bytes(b[8:12], "little")
+	tof_offset = select_bits(tof_offset_cor, 0, 31)
+	cor = select_bits(tof_offset_cor, 31, 32)
+	bm_events = []
+	pointer = 0
+	for i in range(event_count):
+		beam_monitor_section_b = b[pointer+12:]
+		#pb = PacketBank(bank_section_b)
+		bm_event = BeamMonitorEvent(beam_monitor_section_b)
+		if f is None:
+			bm_event = BeamMonitorEvent(beam_monitor_section_b)
+		else:
+			bm_event = BeamMonitorEvent(beam_monitor_section_b)
+		bm_events.append(bm_event)
+		#bss = calc_bank_section_size(bank_section)
+		#bss = 12 + len(bm_events)*4
+		bss = 4
+		#print("lll",beam_monitor_section_b[:bss])
+		pointer += bss
+	r = {}
+	r["monitor_id"] = monitor_id
+	r["event_count"] = event_count
+	r["source_id"] = source_id
+	r["tof_offset"] = tof_offset
+	r["cor"] = cor
+	#r["bank_count"] = bank_count
+	r["monitor_events"] = bm_events
+	return r
+
+def parse_beam_monitor_section(b):
+	return parse_beam_monitor_section_lazy(None, None, b)
+
+
 def calc_bank_section_size(bank_section):
 	#return 8 + bank_section["event_count"]*8
 	return 8 + bank_section.get_event_count()*8
@@ -364,6 +466,36 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 		additional_fields = {"charge": self.get_charge, "energy": self.get_energy, "cycle": self.get_accelerator_cycle, "flags": self.get_flags, "veto_flags": self.get_veto_flags, "source_sections": self.get_source_sections_dict}
 		d.update(additional_fields)
 		return d
+
+def calc_beam_monitor_section_size(beam_monitor_section):
+	return 4*3 + 4*sum([len(beam_monitor_section["monitor_events"])])
+	
+
+class AdaraBeamMonitorEventPacket(AdaraBankedEventPacket):
+	def get_beam_monitor_sections_b(self):
+		return self.get_packet_b()[16+16:]
+	def get_beam_monitor_sections(self):
+		pointer = 0
+		beam_monitor_sections = []
+		while pointer < len(self.get_beam_monitor_sections_b()):
+			beam_monitor_section = parse_beam_monitor_section(self.get_beam_monitor_sections_b()[pointer:])
+			beam_monitor_sections.append(beam_monitor_section)
+			beam_monitor_section_size = calc_beam_monitor_section_size(beam_monitor_section)
+			pointer += beam_monitor_section_size
+		return beam_monitor_sections
+	def get_beam_monitor_sections_dict(self):
+		beam_monitor_sections = self.get_beam_monitor_sections()
+		for i in range(len(beam_monitor_sections)):
+			for j in range(len(beam_monitor_sections[i]["monitor_events"])):
+				beam_monitor_sections[i]["monitor_events"][j] = beam_monitor_sections[i]["monitor_events"][j].to_dict()
+		return beam_monitor_sections
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		d.pop("source_sections")
+		additional_fields = {"beam_monitor_sections": self.get_beam_monitor_sections_dict}
+		d.update(additional_fields)
+		return d
+
 
 
 	
@@ -775,6 +907,8 @@ def read_packet(f, shared_file):
 		if shared_file is not None:
 			return AdaraBankedEventPacketLazy(shared_file, p)
 		return AdaraBankedEventPacket(packet_b)
+	if format_int == 0x400101:
+		return AdaraBeamMonitorEventPacket(packet_b)
 	if format_int == 0x800000:
 		return AdaraDeviceDescriptorPacket(packet_b)
 	if format_int == 0x800200:

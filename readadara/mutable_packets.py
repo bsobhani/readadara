@@ -205,3 +205,31 @@ class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_pulse_charge() + self.pack_pulse_energy() + self.pack_cycle() + self.pack_flags_veto_flags() + self.pack_source_sections()
+
+class AdaraBeamMonitorEventMutablePacket(AdaraBankedEventMutablePacket):
+	def pack_beam_monitor_sections(self):
+		beam_monitor_sections = self.data["beam_monitor_sections"]
+		beam_monitor_sections_b = b''
+		for beam_monitor_section in beam_monitor_sections:
+			monitor_id = beam_monitor_section["monitor_id"]
+			source_id = beam_monitor_section["source_id"]
+			event_count = beam_monitor_section["event_count"]
+			tof_offset = beam_monitor_section["tof_offset"]
+			cor = beam_monitor_section["cor"]
+			print(event_count, monitor_id, event_count | (monitor_id << 22))
+			#assert event_count == -1
+			section_header = struct.pack(int_fmt, event_count | (monitor_id << 22)) + struct.pack(int_fmt, source_id) + struct.pack(int_fmt, tof_offset | (cor<<31))
+			monitor_events = beam_monitor_section["monitor_events"]
+			monitor_events_b = b''
+			for monitor_event in monitor_events:
+				tof = monitor_event["tof"]
+				cycle = monitor_event["cycle"]
+				ris = monitor_event["ris"]
+				monitor_events_b += struct.pack(int_fmt, tof | (cycle << 21) | (ris << 31))
+			beam_monitor_sections_b += section_header + monitor_events_b
+		return beam_monitor_sections_b
+
+
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_pulse_charge() + self.pack_pulse_energy() + self.pack_cycle() + self.pack_flags_veto_flags() + self.pack_beam_monitor_sections()
+	
