@@ -280,6 +280,7 @@ class AdaraEventPacket(AdaraRawPacket):
 class PacketBank:
 	def __init__(self, b):
 		self.b = b
+		#self.b = b[:8+8*self.get_event_count()]
 	def get_bank_id(self):
 		return int.from_bytes(self.get_b()[:4], "little")
 	def get_event_count(self):
@@ -330,6 +331,7 @@ def parse_source_section_lazy(f, start, b):
 	bank_sections = []
 	pointer = 0
 	for i in range(bank_count):
+		#print(i, bank_count)
 		bank_section_b = b[pointer+16:]
 		pb = PacketBank(bank_section_b)
 		if f is None:
