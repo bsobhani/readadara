@@ -182,6 +182,17 @@ class AdaraStringMutablePacket(AdaraDoubleMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_device_id() + self.pack_variable_id() + self.pack_severity_status() + self.pack_string_length() + self.pack_value()
 		
+class AdaraDoubleArrayMutablePacket(AdaraDoubleMutablePacket):
+	def pack_element_count(self):
+		return struct.pack(int_fmt, self.data["element_count"])
+	def pack_value(self):
+		value_b = b''
+		for e in self.data["value"]:
+			value_b += struct.pack("<d", self.data["value"])
+		return value_b
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_device_id() + self.pack_variable_id() + self.pack_severity_status() + self.pack_element_count() + self.pack_value()
+
 class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 	def pack_pulse_charge(self):
 		pulse_charge = self.data["charge"]

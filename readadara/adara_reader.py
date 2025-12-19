@@ -620,6 +620,17 @@ class AdaraStringPacket(AdaraDoublePacket):
 		d.update(additional_fields)
 		return d
 
+class AdaraDoubleArrayPacket(AdaraDoublePacket):
+	def get_element_count(self):
+		return int.from_bytes(self.get_packet_b()[28:32], "little")
+	def get_value(self):
+		return struct.unpack("<"+"d"*self.get_element_count(), self.packet_b[32:])
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"element_count": self.get_element_count}
+		d.update(additional_fields)
+		return d
+
 
 	
 class AdaraRunInfoPacket(AdaraNullPacket):
@@ -948,6 +959,8 @@ def read_packet(f, shared_file):
 		return AdaraDoublePacket(packet_b)
 	if format_int == 0x800300:
 		return AdaraStringPacket(packet_b)
+	if format_int == 0x800500:
+		return AdaraDoubleArrayPacket(packet_b)
 	if format_int == 0x800100:
 		return AdaraIntPacket(packet_b)
 	if format_int == 0x410201:
