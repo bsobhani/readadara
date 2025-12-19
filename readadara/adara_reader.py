@@ -507,7 +507,7 @@ class AdaraBeamMonitorEventPacket(AdaraBankedEventPacket):
 			monitor_events = beam_monitor_section["monitor_events"]
 			for monitor_event in monitor_events:
 				#events += bank_section["banked_events"]
-				events += (monitor_event.get_tof(), 0)
+				events += [(monitor_event.get_tof(), beam_monitor_section["monitor_id"])]
 
 		return events
 	
