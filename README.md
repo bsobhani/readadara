@@ -41,7 +41,11 @@ this will output something like:
 ...
 ```
 
-These are the packets in the file. There are several ways of getting the data in these packets. The most straightforward way is with the ".to_dict()" method, which every packet type has. If the above code is modified to do "print(packet.to_dict())" instead of "print(packet)", the output contains the following:
+The are the packets in the file. 
+
+## Parsing packets
+
+There are several ways of extracting the data from the packets printed in the previous example. The most straightforward way is with the ".to_dict()" method, which every packet type has. If the above code is modified to do "print(packet.to_dict())" instead of "print(packet)", the output contains the following:
 
 ```
 ...
