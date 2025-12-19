@@ -332,6 +332,7 @@ def parse_source_section_lazy(f, start, b):
 	pointer = 0
 	for i in range(bank_count):
 		#print(i, bank_count)
+		#assert pointer < len(b)
 		bank_section_b = b[pointer+16:]
 		pb = PacketBank(bank_section_b)
 		if f is None:
@@ -499,7 +500,17 @@ class AdaraBeamMonitorEventPacket(AdaraBankedEventPacket):
 		additional_fields = {"beam_monitor_sections": self.get_beam_monitor_sections_dict}
 		d.update(additional_fields)
 		return d
+	def get_events_(self):
+		beam_monitor_sections = self.get_beam_monitor_sections()
+		events = []
+		for beam_monitor_section in beam_monitor_sections:
+			monitor_events = beam_monitor_section["monitor_events"]
+			for monitor_event in monitor_events:
+				#events += bank_section["banked_events"]
+				events += (monitor_event.get_tof(), 0)
 
+		return events
+	
 
 
 	
