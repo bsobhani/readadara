@@ -216,7 +216,7 @@ class AdaraBeamMonitorEventMutablePacket(AdaraBankedEventMutablePacket):
 			event_count = beam_monitor_section["event_count"]
 			tof_offset = beam_monitor_section["tof_offset"]
 			cor = beam_monitor_section["cor"]
-			print(event_count, monitor_id, event_count | (monitor_id << 22))
+			#print(event_count, monitor_id, event_count | (monitor_id << 22))
 			#assert event_count == -1
 			section_header = struct.pack(int_fmt, event_count | (monitor_id << 22)) + struct.pack(int_fmt, source_id) + struct.pack(int_fmt, tof_offset | (cor<<31))
 			monitor_events = beam_monitor_section["monitor_events"]

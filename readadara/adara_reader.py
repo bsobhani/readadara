@@ -19,11 +19,7 @@ def bytes_to_events(events_b, num_events):
 def select_bits(data, bits_start, bits_end):
 	bin_str = bin(data)[2:]
 	bin_str = (32-len(bin_str))*'0' + bin_str
-	#print("full str", bin_str)
-	#print(len(bin_str),len(bin_str)-bits_end,len(bin_str)-bits_start)
-	#print("str sel", bin_str[len(bin_str)-bits_end:len(bin_str)-bits_start], bits_start, bits_end)
 	bin_str_sliced = bin_str[len(bin_str)-bits_end:len(bin_str)-bits_start]
-	#print("bin_str", bits_start, bits_end, bin_str, bin_str_sliced)
 	return int(bin_str_sliced,2)
 	#int(bin_str[len(bin_str)-1-i]))
 	######
@@ -39,12 +35,11 @@ def select_bits(data, bits_start, bits_end):
 class AdaraRawPacket:
 	def test_packet_bits(self):
 		d = 34
-		print(select_bits(d, 0, 8))
 		assert select_bits(d, 0, 8) == d
 		#print(select_bits(d, 0, 1))
 		#assert select_bits(d, 1, 2) == 1
-		for i in range(8):
-			print("test bit", i, select_bits(d, i, i+1))
+		#for i in range(8):
+		#	print("test bit", i, select_bits(d, i, i+1))
 		d = 33560954
 		print(d, bin(d))
 		assert type(d) == int
@@ -72,7 +67,6 @@ class AdaraRawPacket:
 		#bytes_end = bits_end // 8
 		packet_bytes = self.get_packet_b()[bytes_start:bytes_end]
 		data = int.from_bytes(packet_bytes, "little") 
-		print("the data is", data)
 		return select_bits(data, bits_start - bytes_start*8, bits_end-bytes_start*8)
 	def get_payload_length(self):
 		packet_bytes = int.from_bytes(self.get_packet_b()[:4], "little")
@@ -354,21 +348,8 @@ class BeamMonitorEvent:
 
 def parse_beam_monitor_section_lazy(f, start, b):
 	event_count_monitor_id = int.from_bytes(b[:4], "little")
-	#assert event_count_monitor_id == 4
 	event_count = select_bits(event_count_monitor_id, 0, 22)
 	monitor_id = select_bits(event_count_monitor_id, 22, 32)
-	print(bin(event_count_monitor_id))
-	print(monitor_id)
-	#print(b)
-	#assert 5==4
-	print(event_count_monitor_id)
-	print(monitor_id)
-	#assert event_count_monitor_id == 33560954
-	print(bin(event_count_monitor_id))
-	#assert 1==2
-	assert type(event_count_monitor_id) == int
-	#assert select_bits(event_count_monitor_id, 22, 32) == 0
-	#assert monitor_id==0
 	source_id = int.from_bytes(b[4:8], "little")
 	tof_offset_cor = int.from_bytes(b[8:12], "little")
 	tof_offset = select_bits(tof_offset_cor, 0, 31)
