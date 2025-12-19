@@ -14,7 +14,7 @@ See examples/ folder for examples
 Files can be read with "AdaraFileReader" class. Here is an example usage:
 
 ```
-filename = "/SNSlocal/sms/data/20250526/20250526-172144.742437636-run-60441/ds00000001-s00000001-run-60441.adara"
+filename = "/SNSlocal/sms/data/20240804/20240804-024737.514594566-run-252079/m00000001-f00000001-run-252079.adara"
 reader = AdaraFileReader(filename)
 for packet in reader.read_generator():
 	print(packet)
