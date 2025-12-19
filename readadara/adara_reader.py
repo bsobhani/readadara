@@ -326,7 +326,9 @@ def parse_bank_section_old(b):
 def parse_source_section_lazy(f, start, b):
 	source_id = int.from_bytes(b[:4], "little")
 	intra_pulse_time = int.from_bytes(b[4:8], "little")
-	tof_offset = int.from_bytes(b[8:12], "little")
+	tof_offset_cor = int.from_bytes(b[8:12], "little")
+	tof_offset = select_bits(tof_offset_cor, 0, 31)
+	cor = select_bits(tof_offset_cor, 31, 32)
 	bank_count = int.from_bytes(b[12:16], "little")
 	bank_sections = []
 	pointer = 0
@@ -346,7 +348,7 @@ def parse_source_section_lazy(f, start, b):
 	r["source_id"] = source_id
 	r["intra_pulse_time"] = intra_pulse_time
 	r["tof_offset"] = tof_offset
-	r["cor"] = 0
+	r["cor"] = cor
 	r["bank_count"] = bank_count
 	r["bank_sections"] = bank_sections
 	return r
