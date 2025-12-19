@@ -17,19 +17,20 @@ def bytes_to_events(events_b, num_events):
 	return L
 
 def select_bits(data, bits_start, bits_end):
-	bin_str = bin(data)[2:]
-	bin_str = (32-len(bin_str))*'0' + bin_str
-	bin_str_sliced = bin_str[len(bin_str)-bits_end:len(bin_str)-bits_start]
-	return int(bin_str_sliced,2)
+	#bin_str = bin(data)[2:]
+	#bin_str = (32-len(bin_str))*'0' + bin_str
+	#bin_str_sliced = bin_str[len(bin_str)-bits_end:len(bin_str)-bits_start]
+	#return int(bin_str_sliced,2)
 	#int(bin_str[len(bin_str)-1-i]))
 	######
 	#mask = ((1 << (bits_end-(bits_start//8)*8)) - 1)
-	byte_offset = (bits_start//8)
-	mask = ((1 << (bits_end-byte_offset*8)) - 1)
-	#mask = ((1 << bits_end) - 1)
+	#byte_offset = 0*(bits_start//8)
+	#mask = ((1 << (bits_end-byte_offset*8)) - 1)
+	mask = ((1 << bits_end) - 1)
 	data = data & mask
 	#data = data >> (bits_start%8)
-	data = data >> (bits_start - byte_offset*8)
+	#data = data >> (bits_start - byte_offset*8)
+	data = data >> bits_start
 	return data
 	
 class AdaraRawPacket:
