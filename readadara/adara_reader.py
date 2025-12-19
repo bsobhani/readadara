@@ -632,6 +632,32 @@ class AdaraDoubleArrayPacket(AdaraDoublePacket):
 		return d
 
 
+class AdaraBeamMonitorConfigPacket(AdaraNullPacket):
+	def get_beam_monitor_count(self):
+		return int.from_bytes(self.get_packet_b()[16:20], "little")
+	def get_config_sections(self):
+		config_sections = []
+		for i in range(self.get_beam_monitor_count()):
+			section_size = 24
+			section_base = 20+i*section_size
+			d = {}
+			d["monitor_id"] = int.from_bytes(self.get_packet_b()[section_base:section_base+4], "little")
+			d["tof_offset"] = int.from_bytes(self.get_packet_b()[section_base+4:section_base+8], "little")
+			d["max_tof"] = int.from_bytes(self.get_packet_b()[section_base+8:section_base+12], "little")
+			d["histogram_bin_size"] = int.from_bytes(self.get_packet_b()[section_base+12:section_base+16], "little")
+			d["monitor_distance"] = struct.unpack("<d", self.packet_b[section_base+16:section_base+24])[0]
+			config_sections.append(d)
+		for i in range(self.get_beam_monitor_count()):
+			section_base = 20+24*self.get_beam_monitor_count() + i*4
+			config_sections[i]["monitor_format"] = int.from_bytes(self.get_packet_b()[section_base:section_base+4], "little")
+		return config_sections
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"beam_monitor_count": self.get_beam_monitor_count, "beam_monitor_config_sections": self.get_config_sections}
+		d.update(additional_fields)
+		return d
+
+
 	
 class AdaraRunInfoPacket(AdaraNullPacket):
 	def get_xml_length(self):
@@ -947,6 +973,8 @@ def read_packet(f, shared_file):
 		return AdaraSyncPacket(packet_b)
 	if format_int == 0x400B01:
 		return AdaraBeamlineInfoPacket(packet_b)
+	if format_int == 0x400D01:
+		return AdaraBeamMonitorConfigPacket(packet_b)
 	if format_int == 0x400001:
 		if shared_file is not None:
 			return AdaraBankedEventPacketLazy(shared_file, p)

@@ -24,7 +24,7 @@ class AdaraRawMutablePacket:
 
 class AdaraRTDLMutablePacket(AdaraRawMutablePacket):
 	def pack_pulse_charge_flavor(self):
-		pulse_charge = self.data["charge"]
+		pulse_charge = self.data["charge"]//10
 		flavor = self.data["flavor"]
 		d = pulse_charge | (flavor << 24)
 		return struct.pack(int_fmt, d)
@@ -232,7 +232,6 @@ class AdaraBankedEventMutablePacket(AdaraRawMutablePacket):
 			source_sections_b += source_header + bank_sections_b
 		return source_sections_b
 
-
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_pulse_charge() + self.pack_pulse_energy() + self.pack_cycle() + self.pack_flags_veto_flags() + self.pack_source_sections()
 
@@ -259,7 +258,24 @@ class AdaraBeamMonitorEventMutablePacket(AdaraBankedEventMutablePacket):
 			beam_monitor_sections_b += section_header + monitor_events_b
 		return beam_monitor_sections_b
 
-
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_pulse_charge() + self.pack_pulse_energy() + self.pack_cycle() + self.pack_flags_veto_flags() + self.pack_beam_monitor_sections()
 	
+class AdaraBeamMonitorConfigMutablePacket(AdaraRawMutablePacket):
+	def pack_beam_monitor_count(self):
+		return struct.pack(int_fmt, self.data["beam_monitor_count"])
+	def pack_beam_monitor_config_sections(self):
+		config_sections_b = b''
+		for section in self.data["beam_monitor_config_sections"]:
+			config_sections_b += struct.pack(int_fmt, section["monitor_id"])
+			config_sections_b += struct.pack(int_fmt, section["tof_offset"])
+			config_sections_b += struct.pack(int_fmt, section["max_tof"])
+			config_sections_b += struct.pack(int_fmt, section["histogram_bin_size"])
+			config_sections_b += struct.pack("<d", section["monitor_distance"])
+			
+		for section in self.data["beam_monitor_config_sections"]:
+			config_sections_b += struct.pack(int_fmt, section["monitor_format"])
+		return config_sections_b
+
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_beam_monitor_count() + self.pack_beam_monitor_config_sections()
