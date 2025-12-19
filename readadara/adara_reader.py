@@ -172,6 +172,26 @@ class AdaraRunStatusPacket(AdaraNullPacket):
 		return d
 
 
+class AdaraStreamAnnotationPacket(AdaraNullPacket):
+	def get_comment_length(self):
+		return self.get_packet_bits(16*8, 16*8+16)
+	def get_type(self):
+		return self.get_packet_bits(16*8+16, 16*8+31)
+	def get_rst(self):
+		return self.get_packet_bits(16*8+31, 16*8+32)
+	def get_scan_index(self):
+		return self.get_packet_bits(20*8, 20*8+32)
+	def get_comment(self):
+		#return self.get_packet_b()[24:24+self.get_comment_length()]
+		return self.get_packet_b()[24:]
+	def get_key_functions(self):
+		d = super().get_key_functions()
+		additional_fields = {"comment_length": self.get_comment_length, "type": self.get_type, "rst": self.get_rst, "scan_index": self.get_scan_index, "comment": self.get_comment}
+		d.update(additional_fields)
+		return d
+
+
+
 class AdaraBeamlineInfoPacket(AdaraNullPacket):
 	def get_long_length(self):
 		return self.get_packet_bits(16*8, 16*8+8)
@@ -878,6 +898,8 @@ def read_packet(f, shared_file):
 		return AdaraRunStatusPacket(packet_b)
 	if format_int == 0x400400:
 		return AdaraRunInfoPacket(packet_b)
+	if format_int == 0x400700:
+		return AdaraStreamAnnotationPacket(packet_b)
 	if format_int == 0x400A00:
 		return AdaraGeometryPacket(packet_b)
 	if format_int == 0x400800:

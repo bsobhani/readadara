@@ -130,6 +130,18 @@ class AdaraRunInfoMutablePacket(AdaraRawMutablePacket):
 	def assemble_bytes(self):
 		return self.pack_header() + self.pack_xml_length() + self.pack_xml_run_info()
 
+
+class AdaraStreamAnnotationMutablePacket(AdaraRawMutablePacket):
+	def pack_comment_length_type_rst(self):
+		d = self.data["comment_length"] | (self.data["type"] << 16) | (self.data["rst"] << 31)
+		return struct.pack(int_fmt, d)
+	def pack_scan_index(self):
+		return struct.pack(int_fmt, self.data["scan_index"])
+	def pack_comment(self):
+		return self.data["comment"]
+	def assemble_bytes(self):
+		return self.pack_header() + self.pack_comment_length_type_rst() + self.pack_scan_index() + self.pack_comment()
+
 class AdaraGeometryMutablePacket(AdaraRunInfoMutablePacket):
 	def pack_xml_geometry_info(self):
 		return self.data["xml_geometry_info"]
