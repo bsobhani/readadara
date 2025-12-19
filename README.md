@@ -59,3 +59,15 @@ There are several ways of extracting the data from the packets printed in the pr
 
 The ".to_dict()" method extracts all data from the packet at once. For performance and memory reasons, it is not always desirable to do this, so there are other methods to allow the user to more selectively extract data. These will be described at a later date.
 
+## Live stream
+
+The live stream can be read in the same way as files. Simply use the AdaraLiveStreamReader, specifying the hostname and port the constructor. Here is a simple example:
+
+```
+hostname = 'bl10-daq1'
+port = 31415
+reader = AdaraLiveStreamReader(hostname, port)
+g = reader.read_generator()
+for packet in g:
+	print(packet)
+```
