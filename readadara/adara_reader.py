@@ -912,15 +912,18 @@ class BufferedSocket:
 		self.sd = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		self.sd.connect((ip, port))
 		self.sd.send(ADARA_HELLO_PACKET)
-		self.max_buffer_size = 100000
+		self.max_jump_backward = 100000
+		#self.max_jump_backward = 10 # may be low enough for current code
 	def shrink_buffer(self):
-		while len(self.running_buffer) > self.max_buffer_size:
-			diff = len(self.running_buffer)-self.max_buffer_size
+		diff = self.get_buffer_position() - self.max_jump_backward
+		#diff = len(self.running_buffer) - self.max_jump_backward
+		if diff > 0:
 			self.running_buffer = self.running_buffer[diff:]
 			self.first_position += diff
 	def read(self, num_bytes):
 		self.shrink_buffer()
 		start_pos = self.get_buffer_position()
+		assert start_pos >= 0
 		end_pos = start_pos + num_bytes
 		while end_pos > len(self.running_buffer):
 			self.running_buffer += self.sd.recv(num_bytes)
