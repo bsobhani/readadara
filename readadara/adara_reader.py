@@ -459,8 +459,8 @@ class AdaraBankedEventPacket(AdaraRawPacket):
 	
 	def get_accelerator_cycle_b(self):
 		return self.get_packet_b()[16+8:16+12]
-	def get_charge(self):
-		return self.get_packet_bits(16*8, 20*8)
+	def get_charge_b(self):
+		return self.get_packet_b()[16:20]
 	def get_energy(self):
 		return self.get_packet_bits(20*8, 24*8)
 	def get_flags(self):
